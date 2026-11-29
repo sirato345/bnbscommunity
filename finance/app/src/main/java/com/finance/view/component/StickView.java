@@ -1032,19 +1032,27 @@ public class StickView extends View {
         }
         float density = getResources().getDisplayMetrics().density;
         float radius = 60 * density;
-        float gap = 40 * density;
+        float gap = 10 * density;  // 减小间距，让放大镜靠近手指
         float scale = 2.5f;
         float fx = currentPoint.x;
         float fy = currentPoint.y;
-        float cx = Math.max(radius, Math.min(fx, comnInfo.getScreenWidth() - radius));
+        
+        // 竖直位置：优先在手指上方，如果超出上边界则向下调整至完整显示
         float cy = fy - radius - gap;
-        if (cy < radius) {
-            cy = fy + radius + gap;
+        if (cy - radius < 0) {
+            cy = radius;  // 调整圆心位置使放大镜完整显示在上边界处
         }
-        // 放大镜必须完整留在画面内，不被K线区域的上下边沿截断
-        if (getHeight() > 2 * radius) {
-            cy = Math.max(radius, Math.min(cy, getHeight() - radius));
+        
+        // 水平位置：优先左侧，如果超出左边界则限制在左边界（显示不全也可以，不要跳）
+        float cx = fx - radius - gap;
+        if (cx - radius < 0) {
+            cx = radius;  // 限制在左边界
         }
+        // 右侧也超出则限制在右边界
+        if (cx + radius > comnInfo.getScreenWidth()) {
+            cx = comnInfo.getScreenWidth() - radius;
+        }
+        
         // 先把手指周围的内容画到独立位图，不受K线区域边沿裁剪，再贴进圆形放大镜
         int size = Math.max(1, Math.round(radius * 2));
         if (loupeBitmap == null || loupeBitmap.getWidth() != size) {
@@ -1058,12 +1066,17 @@ public class StickView extends View {
         loupeCanvas.translate(-fx, -fy);
         this.drawContent(loupeCanvas);
         loupeCanvas.restore();
+        
+        // 绘制放大镜时，保存主canvas状态并清除裁剪，使放大镜完整显示
         canvas.save();
+        canvas.clipRect(0, 0, getWidth(), getHeight());  // 恢复默认裁剪范围到整个view
         Path circle = new Path();
         circle.addCircle(cx, cy, radius, Path.Direction.CW);
         canvas.clipPath(circle);
         canvas.drawBitmap(loupeBitmap, cx - radius, cy - radius, null);
         canvas.restore();
+        
+        // 绘制圆形边框（外层，不受clipPath影响）
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(3);
