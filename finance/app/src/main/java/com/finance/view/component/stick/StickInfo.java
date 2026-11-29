@@ -41,7 +41,7 @@ public class StickInfo {
     private boolean isMinValueStick;
     ////////////////// 固定値 //////////////////
     // ローソク足間の間隔
-    public static int BETWEEN_SPACE = 2;
+    public static int BETWEEN_SPACE = 0;
     public static final int RISING_COLOR = Color.GREEN;
     public static final int FALLING_COLOR = 0xFFFFB6C1;
 

@@ -244,10 +244,10 @@ public class ChartActivity extends FragmentActivity implements Observer,
     // 平均K線１０日表示フラグ
     public boolean isAvg10Disp;
     // 平均K線２０日表示フラグ
-    public boolean isAvg20Disp = true;
+    public boolean isAvg20Disp;
     // 平均K線５０日表示フラグ
     public boolean isAvg50Disp;
-    public boolean isAvg200Disp = true;
+    public boolean isAvg200Disp;
     public boolean isSarDisp;
     public boolean isBollDisp;
     public boolean isFearGreedSarDisp;
