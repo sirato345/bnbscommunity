@@ -1534,7 +1534,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
     }
 
     void toggleFearGreedChart() {
-        if (isCryptoSymbol()) {
+        if (isCryptoSymbol() || Const.Symbol.bmnr.toString().equals(symbol)) {
             Bundle previous = new Bundle();
             previous.putString(Const.KEY_SYMBOL, symbol);
             previous.putString(Const.KEY_TIME_FRAME, timeFrame);
@@ -1556,7 +1556,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
         } else if (isFearGreedSymbol()) {
             Bundle previous = fearGreedReturnState;
             ArrayList<String> records = fearGreedReturnIntradayRecords;
-            if (previous == null || !isCryptoSymbol(previous.getString(Const.KEY_SYMBOL))) {
+            if (previous == null || (!isCryptoSymbol(previous.getString(Const.KEY_SYMBOL))
+                    && !Const.Symbol.bmnr.toString().equals(previous.getString(Const.KEY_SYMBOL)))) {
                 selectSymbol(Const.Symbol.btc);
                 return;
             }

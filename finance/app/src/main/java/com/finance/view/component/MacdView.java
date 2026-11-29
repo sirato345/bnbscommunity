@@ -655,7 +655,8 @@ public class MacdView  extends View {
     }
 
     RectF getFearGreedGaugeBounds() {
-        if (!(activity.isCryptoSymbol() || activity.isFearGreedSymbol())) {
+        if (!(activity.isCryptoSymbol() || activity.isFearGreedSymbol()
+                || Const.Symbol.bmnr.toString().equals(symbol))) {
             return null;
         }
         float density = getResources().getDisplayMetrics().density;
@@ -696,7 +697,8 @@ public class MacdView  extends View {
     }
 
     public boolean handleFearGreedGaugeTap(MotionEvent event) {
-        if (!activity.isCryptoSymbol() || !isFearGreedGaugeHit(event)) {
+        boolean isBmnr = Const.Symbol.bmnr.toString().equals(symbol);
+        if (!(activity.isCryptoSymbol() || isBmnr) || !isFearGreedGaugeHit(event)) {
             return false;
         }
         if (!FearGreedAlignment.supports(timeFrame)) {
