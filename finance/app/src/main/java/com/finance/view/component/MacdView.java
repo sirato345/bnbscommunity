@@ -203,7 +203,8 @@ public class MacdView  extends View {
         this.timeFrame = timeFrame;
         // Only reset fearGreedPanel when symbol changes, not when timeFrame changes
         if (symbolChanged) {
-            if (!activity.isCryptoSymbol() || !FearGreedAlignment.supports(timeFrame)) {
+            boolean isBmnr = Const.Symbol.bmnr.toString().equals(symbol);
+            if (!(activity.isCryptoSymbol() || isBmnr) || !FearGreedAlignment.supports(timeFrame)) {
                 fearGreedPanel = false;
             }
         }
