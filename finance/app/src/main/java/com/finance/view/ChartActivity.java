@@ -223,8 +223,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
     // 編集モード
     private boolean isEidtMode;
     // 画线工具：线型、颜色、吸附
-    private static final String[] TREND_TYPE_LABELS = {"线段", "射线", "水平", "通道", "斐波", "箱体", "五浪"};
-    /* 正在绘制的五浪端点 {日期, 价格}，满6个点后保存 */
+    private static final String[] TREND_TYPE_LABELS = {"线段", "射线", "水平", "通道", "斐波", "箱体", "波浪"};
+    /* 正在绘制的五浪端点 {日期, 价格}，满23个点（22浪）后保存 */
     private final List<Object[]> waveDraft = new ArrayList<>();
 
     public List<Object[]> getWaveDraft() {

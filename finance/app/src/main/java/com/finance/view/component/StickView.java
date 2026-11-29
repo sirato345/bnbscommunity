@@ -39,7 +39,7 @@ import java.util.Map;
 
 public class StickView extends View {
 
-    private static final int SNAP_DISTANCE = 30;
+    private static final int SNAP_DISTANCE = 50;
     private static final int NO_X = Integer.MIN_VALUE;
     private static final long NO_TIME = Long.MIN_VALUE;
 
@@ -95,7 +95,9 @@ public class StickView extends View {
     private float channelOffsetPx;
     private boolean channelMove;
     // 最近一次点击新建水平线的时间与当时的线条数，用于双击时撤销这条新线
-    private static final int WAVE_POINT_COUNT = 6;
+    private static final int WAVE_POINT_COUNT = 23;
+    private int editGrabDx;
+    private int editGrabDy;
     private static final int WAVE_HOLD_MS = 1000;
     private boolean waveGesture;
     private TrendLine waveEditLine;
@@ -267,6 +269,15 @@ public class StickView extends View {
             selectionDownPoint = new Point(point);
             selectionMoved = false;
             boolean wavePoint = this.hitWavePoint(point);
+            editGrabDx = 0;
+            editGrabDy = 0;
+            if (wavePoint) {
+                List<Point> pixels = this.getWavePixels(waveEditLine.getWavePoints());
+                if (pixels != null && waveEditIndex < pixels.size()) {
+                    editGrabDx = pixels.get(waveEditIndex).x - point.x;
+                    editGrabDy = pixels.get(waveEditIndex).y - point.y;
+                }
+            }
             TrendLine selected = getSelectedLine();
             boolean onSelected = selected != null
                     && getLineDistance(selected, point) <= Const.EDIT_DISTANCE;
@@ -327,6 +338,15 @@ public class StickView extends View {
                         && (channelLine.getType() != TrendLine.TYPE_CHANNEL
                         || this.isOnChannelBase(channelLine, point));
                 this.currentPoint = null;
+                if (editLine != null) {
+                    Point end = editLine.getEidtPoint() == 1
+                            ? this.getVirtualPoint(editLine.getDate1(), editLine.getPrice1())
+                            : this.getVirtualPoint(editLine.getDate2(), editLine.getPrice2());
+                    if (end != null) {
+                        editGrabDx = end.x - point.x;
+                        editGrabDy = end.y - point.y;
+                    }
+                }
                 this.downPoint = editLine == null && channelLine == null
                         ? this.snap(point) : point;
                 break;
@@ -350,7 +370,7 @@ public class StickView extends View {
                         this.downPoint = fixed;
                     }
                 }
-                this.currentPoint = this.snap(point);
+                this.currentPoint = this.snap(editLine != null ? this.grabbed(point) : point);
                 break;
             case MotionEvent.ACTION_UP:
                 if (channelLine != null) {
@@ -441,7 +461,7 @@ public class StickView extends View {
 
     /*
      * 五浪：按下后拖动画折线，手指停顿1秒固定当前端点并继续拖动画下一段；
-     * 松手即结束，不足五浪（6点）也保存，末端加箭头。
+     * 松手即结束，不足22浪（23点）也保存，末端加箭头。
      * 保存后的折线可拖动任一端点编辑。
      */
     private void onWaveTouch(int action, Point point) {
@@ -459,7 +479,7 @@ public class StickView extends View {
                 if (downPoint == null) {
                     break;
                 }
-                currentPoint = this.snap(point);
+                currentPoint = this.snap(waveEditLine != null ? this.grabbed(point) : point);
                 if (waveEditLine == null && (waveHoldAnchor == null
                         || this.getDistance(waveHoldAnchor, point) > TAP_SLOP_PX)) {
                     waveHoldAnchor = point;
@@ -932,19 +952,27 @@ public class StickView extends View {
         return best;
     }
 
+    /* 编辑端点时保持按下时手指与端点的相对位置，避免端点跳到手指处 */
+    private Point grabbed(Point point) {
+        return new Point(point.x + editGrabDx, point.y + editGrabDy);
+    }
+
     /* 吸附到触摸位置K线的开高低收价 */
     private Point snap(Point point) {
         boolean horizontal = waveGesture ? false : editLine != null
                 ? editLine.getType() == TrendLine.TYPE_HORIZONTAL
                 : activity.getTrendLineType() == TrendLine.TYPE_HORIZONTAL;
         // 水平线需要设置到任意价格，不吸附到K线价格
-        if (horizontal || !activity.isTrendSnapEnabled()
-                || stickList == null || stickList.isEmpty()) {
+        if (horizontal || stickList == null || stickList.isEmpty()) {
             return point;
         }
         StickInfo stick = this.getRelatedStick(point.x);
         if (stick == null) {
             return point;
+        }
+        // 线以K线日期保存，吸附关闭时X也对齐K线中心，避免松手后重绘位置跳动；价格保持自由
+        if (!activity.isTrendSnapEnabled()) {
+            return new Point(stick.getLineRect().centerX(), point.y);
         }
         float[] prices = {stick.getOpen(), stick.getHigh(), stick.getLow(), stick.getClose()};
         int bestY = point.y;
@@ -958,7 +986,7 @@ public class StickView extends View {
             }
         }
         if (bestGap > SNAP_DISTANCE) {
-            return point;
+            return new Point(stick.getLineRect().centerX(), point.y);
         }
         return new Point(stick.getLineRect().centerX(), bestY);
     }
@@ -1573,7 +1601,7 @@ public class StickView extends View {
     private void drawTrandLine(Canvas canvas) {
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setStyle(Paint.Style.FILL);
-        paint.setStrokeWidth(Const.CHART_LINE_WIDTH);
+        paint.setStrokeWidth(Const.TREND_LINE_WIDTH);
         // 描画已经保存的线（超出画面的部分由画布裁剪，线的角度保持不变）
         for (TrendLine trendLine : trendLines) {
             boolean dragging = currentPoint != null && (editLine != null
