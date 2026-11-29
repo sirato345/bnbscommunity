@@ -198,10 +198,14 @@ public class MacdView  extends View {
         Arrays.fill(kdjK, Float.NaN);
         Arrays.fill(kdjD, Float.NaN);
         Arrays.fill(kdjJ, Float.NaN);
+        boolean symbolChanged = !symbol.equals(this.symbol);
         this.symbol = symbol;
         this.timeFrame = timeFrame;
-        if (!activity.isCryptoSymbol() || !FearGreedAlignment.supports(timeFrame)) {
-            fearGreedPanel = false;
+        // Only reset fearGreedPanel when symbol changes, not when timeFrame changes
+        if (symbolChanged) {
+            if (!activity.isCryptoSymbol() || !FearGreedAlignment.supports(timeFrame)) {
+                fearGreedPanel = false;
+            }
         }
         ensureFearGreedValues();
         this.macdType = macdType;
@@ -2647,6 +2651,7 @@ public class MacdView  extends View {
             setFearGreedPanel(false);
             return;
         }
+        // 仅当不是恐慌指数面板时才切换 MACD/KDJ 模式
         int[] location = new int[2];
         getLocationOnScreen(location);
         float localY = e.getRawY() - location[1];
