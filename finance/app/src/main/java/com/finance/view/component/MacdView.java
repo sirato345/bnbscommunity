@@ -707,8 +707,6 @@ public class MacdView  extends View {
             return false;
         }
         if (!FearGreedAlignment.supports(timeFrame)) {
-            android.widget.Toast.makeText(activity, "恐慌指数仅支持日线及以上周期",
-                    android.widget.Toast.LENGTH_SHORT).show();
             return true;
         }
         setFearGreedPanel(!fearGreedPanel);
@@ -1028,6 +1026,11 @@ public class MacdView  extends View {
         return activity.isCryptoSymbol() ? CRYPTO_TIMEFRAMES : STOCK_TIMEFRAMES;
     }
 
+    /* 恐慌指数面板显示时，恐慌指数不支持的周期不可选 */
+    public boolean isTimeframeEnabled(String timeframe) {
+        return !fearGreedPanel || FearGreedAlignment.supports(timeframe);
+    }
+
     private void drawIntradayControls(Canvas canvas) {
         if (!showsTimeframeControls()) {
             return;
@@ -1051,19 +1054,20 @@ public class MacdView  extends View {
             float right = left + buttonWidth;
             float top = getTimeframeControlsTop();
             String timeframe = timeframes[i];
-            boolean selected = isCryptoTimeframeSelected(timeframe);
+            boolean enabled = isTimeframeEnabled(timeframe);
+            boolean selected = enabled && isCryptoTimeframeSelected(timeframe);
             intervalButtonPaint.setStyle(Paint.Style.FILL);
             intervalButtonPaint.setColor(Color.TRANSPARENT);
             canvas.drawRoundRect(left, top, right, bottom, 10 * density,
                     10 * density, intervalButtonPaint);
             intervalButtonPaint.setStyle(Paint.Style.STROKE);
             intervalButtonPaint.setStrokeWidth((selected ? 2.5f : 1.2f) * density);
-            intervalButtonPaint.setColor(selected ? Color.rgb(66, 165, 245)
-                    : Color.rgb(96, 125, 139));
+            intervalButtonPaint.setColor(!enabled ? Color.rgb(60, 66, 70)
+                    : selected ? Color.rgb(66, 165, 245) : Color.rgb(96, 125, 139));
             canvas.drawRoundRect(left, top, right, bottom, 10 * density,
                     10 * density, intervalButtonPaint);
             intervalButtonPaint.setStyle(Paint.Style.FILL);
-            intervalButtonPaint.setColor(Color.WHITE);
+            intervalButtonPaint.setColor(enabled ? Color.WHITE : Color.rgb(90, 96, 100));
             Paint.FontMetrics fontMetrics = intervalButtonPaint.getFontMetrics();
             float textY = top + (buttonHeight - fontMetrics.ascent - fontMetrics.descent) / 2;
             canvas.drawText(getCryptoTimeframeLabel(timeframe), (left + right) / 2,
@@ -1094,7 +1098,9 @@ public class MacdView  extends View {
             float left = controlsLeft;
             float right = left + buttonWidth;
             if (x >= left && x <= right && y >= top && y <= bottom) {
-                activity.selectCryptoTimeframe(timeframes[i]);
+                if (isTimeframeEnabled(timeframes[i])) {
+                    activity.selectCryptoTimeframe(timeframes[i]);
+                }
                 return true;
             }
             controlsLeft = right + gap;

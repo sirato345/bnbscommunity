@@ -15,7 +15,7 @@ public final class FearGreedAlignment {
 
     public static boolean supports(String timeframe) {
         return "d".equals(timeframe) || "3d".equals(timeframe) || "w".equals(timeframe)
-                || "m".equals(timeframe) || "q".equals(timeframe) || "y".equals(timeframe);
+                || "m".equals(timeframe) || "y".equals(timeframe);
     }
 
     public static Map<String, Float> latestByPeriod(List<String> records, String timeframe) {

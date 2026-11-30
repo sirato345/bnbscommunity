@@ -112,7 +112,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
     private boolean cryptoSwitchGesture;
     private boolean fearGreedGaugeGesture;
     private Bundle fearGreedReturnState;
-    private ArrayList<String> fearGreedReturnIntradayRecords;
     private boolean cryptoSwitchMoved;
     private float cryptoSwitchDownX;
     private float cryptoSwitchDownY;
@@ -1249,6 +1248,9 @@ public class ChartActivity extends FragmentActivity implements Observer,
     }
 
     public void selectCryptoTimeframe(@NonNull String selectedTimeframe) {
+        if (!macdView.isTimeframeEnabled(selectedTimeframe)) {
+            return;
+        }
         if ("5m".equals(selectedTimeframe) || "15m".equals(selectedTimeframe)
                 || "1h".equals(selectedTimeframe) || "4h".equals(selectedTimeframe)) {
             selectBinanceInterval(selectedTimeframe);
@@ -1503,7 +1505,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
         if (!symbol.equals(newSymbol)) {
             if (isFearGreedSymbol()) {
                 fearGreedReturnState = null;
-                fearGreedReturnIntradayRecords = null;
             }
             realtimeCandle = null;
             indexQuote = null;
@@ -1512,6 +1513,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
             indexQuoteLoading = false;
             indexRequestId++;
             pricePan = 0f;
+            macd = Const.Macd.Both.toString();
+            macdView.setFearGreedPanel(false);
         }
         if (intradayInterval != null && isCryptoSymbol()
                 && isCryptoSymbol(newSymbol)) {
@@ -1535,6 +1538,12 @@ public class ChartActivity extends FragmentActivity implements Observer,
 
     void toggleFearGreedChart() {
         if (isCryptoSymbol() || Const.Symbol.bmnr.toString().equals(symbol)) {
+            String displayedTimeFrame = intradayInterval == null ? timeFrame : intradayInterval;
+            if (!com.finance.view.component.macd.FearGreedAlignment.supports(displayedTimeFrame)) {
+                android.widget.Toast.makeText(this, "恐慌指数仅支持1D/3D/1W/1M/1Y周期",
+                        android.widget.Toast.LENGTH_SHORT).show();
+                return;
+            }
             Bundle previous = new Bundle();
             previous.putString(Const.KEY_SYMBOL, symbol);
             previous.putString(Const.KEY_TIME_FRAME, timeFrame);
@@ -1544,38 +1553,29 @@ public class ChartActivity extends FragmentActivity implements Observer,
             previous.putFloat("PricePan", pricePan);
             previous.putFloat("PriceZoom", priceZoom);
             previous.putBoolean("PriceAxisInverted", priceAxisInverted);
-            previous.putString(Const.KEY_MACD, macd);
             previous.putString(Const.KEY_K_LINE, kLine);
-            previous.putBoolean("FearGreedPanel", macdView.isFearGreedPanel());
-            previous.putBoolean("IntradayHasMore", intradayHasMore);
-            ArrayList<String> records = new ArrayList<>(intradayRecords);
             applySymbolSelection(Const.Symbol.fng.toString());
             fearGreedReturnState = previous;
-            fearGreedReturnIntradayRecords = records;
             refreshSelectedSymbol();
         } else if (isFearGreedSymbol()) {
             Bundle previous = fearGreedReturnState;
-            ArrayList<String> records = fearGreedReturnIntradayRecords;
             if (previous == null || (!isCryptoSymbol(previous.getString(Const.KEY_SYMBOL))
                     && !Const.Symbol.bmnr.toString().equals(previous.getString(Const.KEY_SYMBOL)))) {
                 selectSymbol(Const.Symbol.btc);
                 return;
             }
+            // 时间周期沿用恐慌指数画面当前的选择
+            boolean sameTimeFrame = previous.getString("IntradayInterval") == null
+                    && timeFrame.equals(previous.getString(Const.KEY_TIME_FRAME));
             applySymbolSelection(previous.getString(Const.KEY_SYMBOL));
-            timeFrame = previous.getString(Const.KEY_TIME_FRAME);
-            intradayInterval = previous.getString("IntradayInterval");
-            if (intradayInterval != null && records != null) {
-                intradayRecords.addAll(records);
-                intradayHasMore = previous.getBoolean("IntradayHasMore", true);
+            if (sameTimeFrame) {
+                setOffset(previous.getInt("Offset"));
+                pricePan = previous.getFloat("PricePan");
             }
-            setOffset(previous.getInt("Offset"));
             stickWidth = previous.getInt(Const.KEY_STICK_WIDTH);
-            pricePan = previous.getFloat("PricePan");
             priceZoom = previous.getFloat("PriceZoom", 1f);
             priceAxisInverted = previous.getBoolean("PriceAxisInverted");
-            macd = previous.getString(Const.KEY_MACD);
             kLine = previous.getString(Const.KEY_K_LINE);
-            macdView.setFearGreedPanel(previous.getBoolean("FearGreedPanel"));
             refreshSelectedSymbol();
         }
     }
