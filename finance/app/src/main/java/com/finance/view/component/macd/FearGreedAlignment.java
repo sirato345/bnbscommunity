@@ -67,9 +67,6 @@ public final class FearGreedAlignment {
             case "m":
                 previous = date.minusMonths(1);
                 break;
-            case "q":
-                previous = date.minusMonths(3);
-                break;
             case "y":
                 previous = date.minusYears(1);
                 break;
@@ -89,8 +86,6 @@ public final class FearGreedAlignment {
                 return DATE.format(date.minusDays(date.getDayOfWeek().getValue() % 7));
             case "m":
                 return date.getYear() + "-" + date.getMonthValue();
-            case "q":
-                return date.getYear() + "-" + ((date.getMonthValue() - 1) / 3);
             case "y":
                 return Integer.toString(date.getYear());
             default:

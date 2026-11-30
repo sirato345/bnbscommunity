@@ -169,6 +169,13 @@ public class ChildActivity extends Activity {
         if (Const.Symbol.fng.toString().equals(symbol)) {
             setCryptoTimeframeEnabled(R.id.button_timeframe_quarter, false);
         }
+        if (bundle.getBoolean("FearGreedPanel")) {
+            setCryptoTimeframeEnabled(R.id.button_timeframe_quarter, false);
+            setCryptoTimeframeEnabled(R.id.button_timeframe_4h, false);
+            setCryptoTimeframeEnabled(R.id.button_timeframe_1h, false);
+            setCryptoTimeframeEnabled(R.id.button_timeframe_15m, false);
+            setCryptoTimeframeEnabled(R.id.button_timeframe_5m, false);
+        }
     }
 
     private void setCryptoTimeframeEnabled(int buttonId, boolean enabled) {

@@ -37,6 +37,7 @@ import com.finance.model.net.YahooIndexQuote;
 import com.finance.view.component.DateView;
 import com.finance.view.component.MacdView;
 import com.finance.view.component.StickView;
+import com.finance.view.component.macd.FearGreedAlignment;
 import com.finance.view.component.stick.ComnInfo;
 import com.finance.view.component.stick.CandleDateIndex;
 import com.finance.view.component.stick.IndexCandleMerger;
@@ -1539,7 +1540,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
     void toggleFearGreedChart() {
         if (isCryptoSymbol() || Const.Symbol.bmnr.toString().equals(symbol)) {
             String displayedTimeFrame = intradayInterval == null ? timeFrame : intradayInterval;
-            if (!com.finance.view.component.macd.FearGreedAlignment.supports(displayedTimeFrame)) {
+            if (!FearGreedAlignment.supports(displayedTimeFrame)) {
                 android.widget.Toast.makeText(this, "恐慌指数仅支持1D/3D/1W/1M/1Y周期",
                         android.widget.Toast.LENGTH_SHORT).show();
                 return;
@@ -2207,6 +2208,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         bandle.putString(Const.KEY_K_LINE, this.kLine);
         bandle.putString(Const.KEY_TIME_FRAME, this.timeFrame);
         bandle.putString("IntradayInterval", this.intradayInterval);
+        bandle.putBoolean("FearGreedPanel", macdView.isFearGreedPanel());
         intent.putExtras(bandle);
         // 子画面起動
         startActivityForResult(intent, Const.REQUEST_CODE);
@@ -2218,23 +2220,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
     /* 快速滑动：不再切换周期（避免缩放时误触），周期请用标题或周期控件切换 */
     public boolean onFling(MotionEvent e1, MotionEvent e2, float velocityX, float velocityY) {
         return true;
-    }
-
-    private void changeCryptoTimeframe(boolean swipeUp) {
-        String[] timeframes = {"5m", "15m", "1h", "4h", "d", "3d", "w", "m", "q", "y"};
-        String currentTimeframe = intradayInterval == null ? timeFrame : intradayInterval;
-        int currentIndex = 0;
-        for (int i = 0; i < timeframes.length; i++) {
-            if (timeframes[i].equals(currentTimeframe)) {
-                currentIndex = i;
-                break;
-            }
-        }
-
-        int nextIndex = swipeUp
-                ? (currentIndex == 0 ? timeframes.length - 1 : currentIndex - 1)
-                : (currentIndex + 1) % timeframes.length;
-        selectCryptoTimeframe(timeframes[nextIndex]);
     }
 
     @Override

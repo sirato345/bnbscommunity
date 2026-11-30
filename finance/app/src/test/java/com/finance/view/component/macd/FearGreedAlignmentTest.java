@@ -23,7 +23,7 @@ public class FearGreedAlignmentTest {
 
     @Test
     public void aggregatesUsingLatestAvailableDayInEachCandlePeriod() {
-        for (String timeframe : new String[] {"3d", "w", "m", "q", "y"}) {
+        for (String timeframe : new String[] {"3d", "w", "m", "y"}) {
             Map<String, Float> values = FearGreedAlignment.latestByPeriod(Arrays.asList(
                     "2026-11-17,80,80,80,80", "2026-11-16,20,20,20,20"), timeframe);
             String candleDate = "3d".equals(timeframe) ? "20261115"
@@ -47,6 +47,7 @@ public class FearGreedAlignmentTest {
         assertTrue(FearGreedAlignment.supports("d"));
         assertTrue(FearGreedAlignment.supports("y"));
         assertFalse(FearGreedAlignment.supports("4h"));
+        assertFalse(FearGreedAlignment.supports("q"));
     }
 
     @Test
@@ -56,7 +57,6 @@ public class FearGreedAlignmentTest {
                 {"3d", "19700104", "19700101", "19691229"},
                 {"w", "20261115", "20261108", "20261101"},
                 {"m", "20260331", "20260228", "20260131"},
-                {"q", "20260331", "20251231", "20250930"},
                 {"y", "20261231", "20251231", "20241231"}
         };
         for (String[] item : cases) {
