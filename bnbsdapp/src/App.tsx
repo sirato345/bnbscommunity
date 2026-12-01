@@ -94,9 +94,9 @@ function App() {
     // 启用此选项后，将采用混合方法，有效地结合外部和内部钱包管理。
     // 这种设置可在集成商的自定义钱包菜单和组件的原生钱包菜单之间实现灵活的平衡，
     // 确保在所有生态系统中都能提供流畅的用户体验，即使外部支持不完善或正在过渡中。
-    // 使用外部 WalletProvider 的 wagmi 配置，避免内部/外部两套连接器链状态不一致
     walletConfig: {
       usePartialWalletManagement: true,
+      forceInternalWalletManagement: true,
     },
 
     tokens: {
