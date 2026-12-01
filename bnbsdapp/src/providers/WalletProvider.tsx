@@ -10,12 +10,18 @@ import {
 import { createNetworkConfig, SuiClientProvider, WalletProvider as SuiWalletProvider } from '@mysten/dapp-kit'
 import { getFullnodeUrl } from '@mysten/sui/client'
 import { ConnectionProvider, WalletProvider as SolanaWalletProvider } from '@solana/wallet-adapter-react'
+import { createTheme, ThemeProvider } from '@mui/material/styles'
 import { type FC, type PropsWithChildren, useMemo } from 'react'
 import { arbitrum, avalanche, base, blast, bsc, fantom, linea, mainnet, mantle, optimism, polygon, polygonZkEvm, zkSync } from 'viem/chains'
 import { WagmiProvider } from 'wagmi'
 
 // 去https://dashboard.reown.com/注册的ID
 const projectId = import.meta.env.VITE_WALLET_CONNECT_PROJECT_ID
+
+const muiTheme = createTheme({
+  cssVariables: true,
+  shape: { borderRadius: 12 },
+})
 
 const { networkConfig } = createNetworkConfig({
   mainnet: { url: getFullnodeUrl('mainnet') },
@@ -51,9 +57,11 @@ const WagmiWalletConfig: FC<PropsWithChildren> = ({ children }) => {
 
   return (
     <WagmiProvider config={wagmi.config} reconnectOnMount={false}>
-      <WalletManagementProvider config={walletConfig}>
-        {children}
-      </WalletManagementProvider>
+      <ThemeProvider theme={muiTheme}>
+        <WalletManagementProvider config={walletConfig}>
+          {children}
+        </WalletManagementProvider>
+      </ThemeProvider>
     </WagmiProvider>
   )
 }
