@@ -96,7 +96,6 @@ function App() {
     // 确保在所有生态系统中都能提供流畅的用户体验，即使外部支持不完善或正在过渡中。
     walletConfig: {
       usePartialWalletManagement: true,
-      forceInternalWalletManagement: true,
     },
 
     tokens: {
