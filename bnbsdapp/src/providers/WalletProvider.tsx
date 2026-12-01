@@ -1,7 +1,7 @@
 import { useSyncWagmiConfig } from '@lifi/wallet-management'
 import { useAvailableChains } from '@lifi/widget'
 import { injected, walletConnect } from '@wagmi/connectors'
-import { type FC, type PropsWithChildren } from 'react'
+import { type FC, type PropsWithChildren, useMemo } from 'react'
 import { createClient, http } from 'viem'
 import { mainnet } from 'viem/chains'
 import { createConfig, WagmiProvider } from 'wagmi'
@@ -14,21 +14,23 @@ const connectors = [injected(), walletConnect({ projectId })]
 export const WalletProvider: FC<PropsWithChildren> = ({ children }) => {
     const { chains } = useAvailableChains()
 
-    const getConfig = () => {
-        const config = createConfig({
-            chains: [mainnet],
-            client({ chain }) {
-                return createClient({ chain, transport: http() })
-            },
-            ssr: true,
-        })
-        return config;
-    };
+    // 同一个 config 实例必须同时给 sync 和 WagmiProvider，否则链状态不一致
+    const config = useMemo(
+        () =>
+            createConfig({
+                chains: [mainnet],
+                client({ chain }) {
+                    return createClient({ chain, transport: http() })
+                },
+                ssr: true,
+            }),
+        []
+    )
 
-    useSyncWagmiConfig(getConfig(), connectors, chains)
+    useSyncWagmiConfig(config, connectors, chains)
 
     return (
-        <WagmiProvider config={getConfig()} reconnectOnMount={false}>
+        <WagmiProvider config={config} reconnectOnMount={false}>
             {children}
         </WagmiProvider>
     )
