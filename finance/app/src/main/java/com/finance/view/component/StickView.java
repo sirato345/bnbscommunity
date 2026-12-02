@@ -1808,7 +1808,7 @@ public class StickView extends View {
         textPaint.setStyle(Paint.Style.FILL);
         textPaint.setTextSize(Const.FONT_SIZE_LARGE);
         textPaint.setFakeBoldText(true);
-        float margin = 4;
+        float margin = 10;
         // 按数字实际的字形边界定位，使其与左、上边框的视觉距离都等于margin
         String text = String.valueOf(count);
         Rect bounds = new Rect();

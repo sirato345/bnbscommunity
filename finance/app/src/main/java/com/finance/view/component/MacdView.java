@@ -915,12 +915,18 @@ public class MacdView  extends View {
 
     private void drawGuideLabel(Canvas canvas, Paint paint, int level, float y,
                                 float top, float bottom) {
+        float previousSize = paint.getTextSize();
+        boolean previousBold = paint.isFakeBoldText();
+        paint.setTextSize(Const.FONT_SIZE_LARGE);
+        paint.setFakeBoldText(true);
         String text = String.valueOf(level);
         Rect bounds = new Rect();
         paint.getTextBounds(text, 0, text.length(), bounds);
         float gap = 4 * getResources().getDisplayMetrics().density;
         float baseline = guideLabelBaseline(y, top, bottom, bounds.top, bounds.bottom, gap);
         canvas.drawText(text, getValueTextRight(), baseline, paint);
+        paint.setTextSize(previousSize);
+        paint.setFakeBoldText(previousBold);
     }
 
     static float guideLabelBaseline(float y, float top, float bottom,
