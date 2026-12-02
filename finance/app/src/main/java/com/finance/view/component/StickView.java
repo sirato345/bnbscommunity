@@ -1781,6 +1781,7 @@ public class StickView extends View {
             canvas.drawRect(Math.min(x1, x2), Math.min(y1, y2),
                     Math.max(x1, x2), Math.max(y1, y2), paint);
             paint.setStyle(style);
+            this.drawBoxCandleCount(canvas, paint, x1, y1, x2, y2);
             return;
         }
         float[] ends = this.getLineEnds(x1, y1, x2, y2, type);
@@ -1791,6 +1792,33 @@ public class StickView extends View {
         if (type == TrendLine.TYPE_CHANNEL) {
             canvas.drawLine(x1, y1 + offsetPx, x2, y2 + offsetPx, paint);
         }
+    }
+
+    /* 框体内的K线数量（含左右边缘所在的K线），以框体颜色显示在内部左上角 */
+    private void drawBoxCandleCount(Canvas canvas, Paint linePaint, float x1, float y1,
+                                    float x2, float y2) {
+        int width = comnInfo.getStickWidth();
+        if (width <= 0) {
+            return;
+        }
+        float left = Math.min(x1, x2);
+        float right = Math.max(x1, x2);
+        int count = (int) (Math.floor(right / width) - Math.floor(left / width)) + 1;
+        Paint textPaint = new Paint(linePaint);
+        textPaint.setStyle(Paint.Style.FILL);
+        textPaint.setTextSize(Const.FONT_SIZE_LARGE);
+        textPaint.setFakeBoldText(true);
+        float margin = 4;
+        // 按数字实际的字形边界定位，使其与左、上边框的视觉距离都等于margin
+        String text = String.valueOf(count);
+        Rect bounds = new Rect();
+        textPaint.getTextBounds(text, 0, text.length(), bounds);
+        float textWidth = bounds.width();
+        // 左边缘在画面外时，数字贴着画面左侧显示，但不超出框体右边缘
+        float visibleLeft = Math.min(Math.max(left, 0), right - margin - textWidth);
+        float x = visibleLeft + margin - bounds.left;
+        float y = Math.max(Math.min(y1, y2), 0) + margin - bounds.top;
+        canvas.drawText(text, x, y, textPaint);
     }
 
     /* 水平线的价格：显示在线上方，上方放不下（超出上边沿）时显示在线下方 */
