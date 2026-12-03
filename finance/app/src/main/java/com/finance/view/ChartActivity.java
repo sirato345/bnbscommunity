@@ -230,10 +230,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
     public List<Object[]> getWaveDraft() {
         return waveDraft;
     }
-    private static final int[] TREND_COLORS = {
-            Color.CYAN, Color.YELLOW, Color.GREEN,
-            Color.rgb(255, 128, 171), Color.rgb(198, 255, 0),
-            Color.rgb(128, 216, 255), Color.rgb(224, 224, 224)};
+    private static final int[] TREND_COLORS = Const.AVERAGE_COLORS;
     private int trendLineType;
     private int trendColorIndex;
     private LinearLayout trendToolContainer;
@@ -247,7 +244,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
     public boolean isAvg20Disp;
     // 平均K線５０日表示フラグ
     public boolean isAvg50Disp;
-    public boolean isAvg200Disp;
+    // 默认显示200均线
+    public boolean isAvg200Disp = true;
     public boolean isSarDisp;
     public boolean isBollDisp;
     public boolean isFearGreedSarDisp;

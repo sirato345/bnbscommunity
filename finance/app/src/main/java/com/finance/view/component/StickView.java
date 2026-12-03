@@ -1096,16 +1096,16 @@ public class StickView extends View {
             this.drawStick(canvas);
         }
         if (activity.isAverageDisplayed(0)) {
-            this.drawAverageLine(canvas, average10, Color.CYAN);
+            this.drawAverageLine(canvas, average10, Const.AVERAGE_COLORS[0]);
         }
         if (activity.isAverageDisplayed(1)) {
-            this.drawAverageLine(canvas, average20, Color.YELLOW);
+            this.drawAverageLine(canvas, average20, Const.AVERAGE_COLORS[1]);
         }
         if (activity.isAverageDisplayed(2)) {
-            this.drawAverageLine(canvas, average50, Color.parseColor("#FFA500"));
+            this.drawAverageLine(canvas, average50, Const.AVERAGE_COLORS[2]);
         }
         if (activity.isAverageDisplayed(3)) {
-            this.drawAverageLine(canvas, average200, Color.MAGENTA);
+            this.drawAverageLine(canvas, average200, Const.AVERAGE_COLORS[3]);
         }
         if (activity.isFearGreedSymbol() && activity.isFearGreedSarDisp) {
             this.drawSar(canvas, true);
@@ -1406,8 +1406,8 @@ public class StickView extends View {
         int sarColor = sar != null && !Float.isNaN(sar)
                 ? (sar < latest.getClose() ? Color.parseColor("#00E676")
                 : Color.parseColor("#FF5252")) : Color.WHITE;
-        int[] colors = {Color.CYAN, Color.YELLOW, Color.parseColor("#FF9900"),
-                Color.MAGENTA, sarColor, BOLL_OUTER_COLOR};
+        int[] colors = {Const.AVERAGE_COLORS[0], Const.AVERAGE_COLORS[1],
+                Const.AVERAGE_COLORS[2], Const.AVERAGE_COLORS[3], sarColor, BOLL_OUTER_COLOR};
         for (int i = 0; i < INDICATOR_LABELS.length; i++) {
             paint.setColor(colors[i]);
             canvas.drawText(INDICATOR_LABELS[i], layout.getStart(i),

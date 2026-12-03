@@ -63,6 +63,9 @@ public class Const {
     public static final int FONT_SIZE_ARROW = 60;
 
     public static final float CHART_LINE_WIDTH = 6f;
+
+    // 10/20/50/200日均线的颜色（青、黄、亮橙、亮紫），画线颜色选择与其顺序一致
+    public static final int[] AVERAGE_COLORS = {0xFF00FFFF, 0xFFFFFF00, 0xFFFF9100, 0xFFE040FB};
     public static final float TREND_LINE_WIDTH = CHART_LINE_WIDTH * 0.8f;
 
     // 編集要否の距離
