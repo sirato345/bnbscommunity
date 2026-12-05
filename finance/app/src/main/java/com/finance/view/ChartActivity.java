@@ -119,6 +119,10 @@ public class ChartActivity extends FragmentActivity implements Observer,
     private boolean editTouchBlocked;
     private boolean editIconTouch;
     private boolean eraserTouch;
+    // 手指按下时命中的均线/SAR/BOLL按钮，轻点抬起时才切换，滑动则取消
+    private int pendingIndicatorRow = -1;
+    private float indicatorDownX;
+    private float indicatorDownY;
     private boolean eraserTouchMoved;
     private float eraserDownX;
     private float eraserDownY;
@@ -194,7 +198,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
     // 双指按下时，双指间的距离
     private float fingerDistance;
     private float fingerSepY;
-    /* 价格范围缩放倍数：1为自动适配，越大K线越小 */
+    /* 价格范围缩放倍数：1为自动适配，大于1K线变矮，小于1K线变高（最高最低价可能超出画面） */
     private float priceZoom = 1f;
     private float pricePan;
     private boolean priceAxisInverted;
@@ -202,6 +206,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
     private float pricePanStart;
     private boolean pricePanGesture;
     private static final float MAX_PRICE_ZOOM = 4f;
+    // K线最多比自动适配时高6倍
+    private static final float MIN_PRICE_ZOOM = 1f / 6f;
 
     public float getPriceZoom() {
         return priceZoom;
@@ -230,7 +236,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
     public List<Object[]> getWaveDraft() {
         return waveDraft;
     }
-    private static final int[] TREND_COLORS = Const.AVERAGE_COLORS;
+    private static final int[] TREND_COLORS = Const.TREND_COLORS;
     private int trendLineType;
     private int trendColorIndex;
     private LinearLayout trendToolContainer;
@@ -244,13 +250,14 @@ public class ChartActivity extends FragmentActivity implements Observer,
     public boolean isAvg20Disp;
     // 平均K線５０日表示フラグ
     public boolean isAvg50Disp;
-    // 默认显示200均线
+    // 默认显示200和350均线
     public boolean isAvg200Disp = true;
+    public boolean isAvg350Disp = true;
     public boolean isSarDisp;
     public boolean isBollDisp;
     public boolean isFearGreedSarDisp;
     public boolean isFearGreedBollDisp;
-    private final boolean[] fearGreedAverageDisp = new boolean[4];
+    private final boolean[] fearGreedAverageDisp = new boolean[StickView.AVERAGE_COUNT];
 
     public boolean isAverageDisplayed(int index) {
         if (isFearGreedSymbol()) {
@@ -261,6 +268,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
             case 1: return isAvg20Disp;
             case 2: return isAvg50Disp;
             case 3: return isAvg200Disp;
+            case 4: return isAvg350Disp;
             default: throw new IllegalArgumentException("Invalid average index: " + index);
         }
     }
@@ -275,8 +283,30 @@ public class ChartActivity extends FragmentActivity implements Observer,
             case 1: isAvg20Disp = !isAvg20Disp; break;
             case 2: isAvg50Disp = !isAvg50Disp; break;
             case 3: isAvg200Disp = !isAvg200Disp; break;
+            case 4: isAvg350Disp = !isAvg350Disp; break;
             default: throw new IllegalArgumentException("Invalid average index: " + index);
         }
+    }
+
+    private void toggleIndicatorControl(int row) {
+        if (row < StickView.AVERAGE_COUNT) {
+            toggleAverageDisplay(row);
+        } else if (row == StickView.SAR_CONTROL) {
+            if (isFearGreedSymbol()) {
+                this.isFearGreedSarDisp = !this.isFearGreedSarDisp;
+            } else {
+                this.isSarDisp = !this.isSarDisp;
+            }
+        } else if (row == StickView.BOLL_CONTROL) {
+            if (isFearGreedSymbol()) {
+                this.isFearGreedBollDisp = !this.isFearGreedBollDisp;
+            } else {
+                this.isBollDisp = !this.isBollDisp;
+            }
+        } else {
+            return;
+        }
+        this.showUI();
     }
 
     @Override
@@ -761,8 +791,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
         if (averageKLine) {
             requiredCount += Const.SMOOTHED;
         }
-        // 多取200根，使200均线能铺满整个画面
-        return Math.max(400, requiredCount + 200 + Const.SMOOTHED);
+        // 多取350根，使350均线能铺满整个画面
+        return Math.max(400, requiredCount + 350 + Const.SMOOTHED);
     }
 
     private void maybeLoadMoreIntraday() {
@@ -774,7 +804,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
             return;
         }
         int visibleCount = comnInfo.getMaxStickCount();
-        if (offset + visibleCount + 200 >= intradayRecords.size() - 24) {
+        if (offset + visibleCount + 350 >= intradayRecords.size() - 24) {
             String oldestRecord = intradayRecords.get(intradayRecords.size() - 1);
             long oldestOpenTime = Long.parseLong(oldestRecord.substring(0, oldestRecord.indexOf(',')));
             loadBinanceIntradayPage(oldestOpenTime - 1L);
@@ -1594,6 +1624,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         outState.putBoolean(Const.KEY_AVG_20_DISP, this.isAvg20Disp);
         outState.putBoolean(Const.KEY_AVG_50_DISP, this.isAvg50Disp);
         outState.putBoolean("Avg200Disp", this.isAvg200Disp);
+        outState.putBoolean("Avg350Disp", this.isAvg350Disp);
         outState.putBoolean("SarDisp", this.isSarDisp);
         outState.putBoolean("BollDisp", this.isBollDisp);
         outState.putBoolean("FearGreedSarDisp", this.isFearGreedSarDisp);
@@ -1619,6 +1650,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         this.isAvg20Disp = savedInstanceState.getBoolean(Const.KEY_AVG_20_DISP, true);
         this.isAvg50Disp = savedInstanceState.getBoolean(Const.KEY_AVG_50_DISP);
         this.isAvg200Disp = savedInstanceState.getBoolean("Avg200Disp", true);
+        this.isAvg350Disp = savedInstanceState.getBoolean("Avg350Disp", true);
         this.isSarDisp = savedInstanceState.getBoolean("SarDisp");
         this.isBollDisp = savedInstanceState.getBoolean("BollDisp");
         this.isFearGreedSarDisp = savedInstanceState.getBoolean("FearGreedSarDisp");
@@ -1809,6 +1841,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
             isAvg20Disp = false;
             isAvg50Disp = false;
             isAvg200Disp = false;
+            isAvg350Disp = false;
             isSarDisp = false;
             isBollDisp = false;
         }
@@ -1970,30 +2003,13 @@ public class ChartActivity extends FragmentActivity implements Observer,
                             mCurrentMotionY = y;
                             // ①在一次触摸中备份偏移量
                             offsetBk = offset;
-                            // 平均K線表示非表示
+                            // 平均K線表示非表示：只在轻点（未滑动）数字时，抬起手指才切换
                             int indicatorRow = stickView.getIndicatorControlRow(event);
-                            if (indicatorRow >= 0) {
-                                if (indicatorRow < 4) {
-                                    toggleAverageDisplay(indicatorRow);
-                                    isDispOperate = true;
-                                    this.showUI();
-                                } else if (indicatorRow == StickView.SAR_CONTROL) {
-                                    if (isFearGreedSymbol()) {
-                                        this.isFearGreedSarDisp = !this.isFearGreedSarDisp;
-                                    } else {
-                                        this.isSarDisp = !this.isSarDisp;
-                                    }
-                                    isDispOperate = true;
-                                    this.showUI();
-                                } else if (indicatorRow == 5) {
-                                    if (isFearGreedSymbol()) {
-                                        this.isFearGreedBollDisp = !this.isFearGreedBollDisp;
-                                    } else {
-                                        this.isBollDisp = !this.isBollDisp;
-                                    }
-                                    isDispOperate = true;
-                                    this.showUI();
-                                }
+                            pendingIndicatorRow = indicatorRow;
+                            indicatorDownX = event.getRawX();
+                            indicatorDownY = event.getRawY();
+                            if (indicatorRow >= 0 && indicatorRow <= StickView.BOLL_CONTROL) {
+                                isDispOperate = true;
                             }
                             int chartY = ajustPoint(event).y;
                             pricePanGesture = !isDispOperate && !cryptoTimeframeControlGesture
@@ -2004,6 +2020,12 @@ public class ChartActivity extends FragmentActivity implements Observer,
                             pricePanStart = pricePan;
                             break;
                         case MotionEvent.ACTION_MOVE:
+                            if (pendingIndicatorRow >= 0 && Math.hypot(
+                                    event.getRawX() - indicatorDownX,
+                                    event.getRawY() - indicatorDownY)
+                                    > ViewConfiguration.get(this).getScaledTouchSlop()) {
+                                pendingIndicatorRow = -1;
+                            }
                             // 长按时距离测定用X轴位置
                             mCurrentMotionX = x;
                             // 长按时距离测定用Y轴位置
@@ -2030,6 +2052,13 @@ public class ChartActivity extends FragmentActivity implements Observer,
                             }
                             break;
                         case MotionEvent.ACTION_UP:
+                            if (pendingIndicatorRow >= 0) {
+                                int tappedRow = pendingIndicatorRow;
+                                pendingIndicatorRow = -1;
+                                if (stickView.getIndicatorControlRow(event) == tappedRow) {
+                                    toggleIndicatorControl(tappedRow);
+                                }
+                            }
                             pricePanGesture = false;
                             mLastMotionX = 0;
                             mLastMotionY = 0;
@@ -2051,9 +2080,9 @@ public class ChartActivity extends FragmentActivity implements Observer,
                             float currentSepY = Math.abs(event.getY(1) - event.getY(0));
                             float currentSepX = Math.abs(event.getX(1) - event.getX(0));
                             if (currentSepY > currentSepX) {
-                                // 双指上下方向捏合：缩放价格范围（捏合缩小K线，张开恢复）
+                                // 双指上下方向捏合：缩放价格范围（捏合缩小K线，张开放大K线）
                                 if (fingerSepY > 0 && currentSepY > 0) {
-                                    float zoom = Math.max(1f, Math.min(MAX_PRICE_ZOOM,
+                                    float zoom = Math.max(MIN_PRICE_ZOOM, Math.min(MAX_PRICE_ZOOM,
                                             priceZoom * fingerSepY / currentSepY));
                                     if (Math.abs(zoom - priceZoom) > 0.005f) {
                                         priceZoom = zoom;
@@ -2081,6 +2110,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
                             fingerDistance = 0;
                             break;
                         case MotionEvent.ACTION_POINTER_DOWN:      // 第二指押下触发
+                            pendingIndicatorRow = -1;
                             if (event.getPointerCount() == 2) {
                                 offset = offsetLast;
                                 offsetBk = offset;

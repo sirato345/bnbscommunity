@@ -200,7 +200,7 @@ public class FearGreedNavigationTest {
                     stick.setClose(close);
                     sticks.add(stick);
                 }
-                for (int control : new int[] {0, 1, 2, 3, 5, StickView.SAR_CONTROL}) {
+                for (int control : new int[] {0, 1, 2, 3, StickView.BOLL_CONTROL, StickView.SAR_CONTROL}) {
                     view.setData(info, sticks, Collections.emptyList());
                     Bitmap before = drawStickView(view);
                     tapIndicator(activity, view, control);

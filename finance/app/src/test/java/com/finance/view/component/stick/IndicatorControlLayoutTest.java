@@ -20,6 +20,24 @@ public class IndicatorControlLayoutTest {
     }
 
     @Test
+    public void toleranceHitAreaOnlyCoversTextAndSmallMargin() {
+        IndicatorControlLayout layout = new IndicatorControlLayout(
+                new float[] {20, 20, 20, 30, 30, 40}, 10, 300);
+        // 文字区域及左右余量内命中
+        assertEquals(1, layout.hitTest(layout.getStart(1) + 10, 4));
+        assertEquals(1, layout.hitTest(layout.getStart(1) - 3, 4));
+        assertEquals(1, layout.hitTest(layout.getStart(1) + 20 + 3, 4));
+        // 间隔的正中（离两个文字都超过余量）不命中
+        assertEquals(-1, layout.hitTest(25, 2));
+        // 余量不超过间隔的一半，相邻控件不会重叠
+        assertEquals(0, layout.hitTest(24, 100));
+        assertEquals(1, layout.hitTest(26, 100));
+        // 最后一个控件右侧之外不命中
+        assertEquals(-1, layout.hitTest(300 + 6, 4));
+        assertEquals(-1, layout.hitTest(-6, 4));
+    }
+
+    @Test
     public void scalesRowToFitNarrowScreens() {
         IndicatorControlLayout layout = new IndicatorControlLayout(
                 new float[] {20, 20, 20, 30, 30, 40}, 10, 105);

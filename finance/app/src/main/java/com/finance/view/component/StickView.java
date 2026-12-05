@@ -16,6 +16,7 @@ import android.view.View;
 
 import com.finance.common.Const;
 import com.finance.view.ChartActivity;
+import com.finance.view.component.stick.AverageTrend;
 import com.finance.view.component.stick.BollingerBandsCalculator;
 import com.finance.view.component.stick.ComnInfo;
 import com.finance.view.component.stick.IndicatorControlLayout;
@@ -56,14 +57,21 @@ public class StickView extends View {
     private List<Point> average50;
     // 200日移動平均線
     private List<Point> average200;
+    // 350日移動平均線
+    private List<Point> average350;
+    // 各均线（10/20/50/200/350）的方向
+    private final int[] averageDirections = new int[AVERAGE_PERIODS.length];
     // Parabolic SAR values aligned with the candle list
     private Map<String, Float> sarValuesByDate = new HashMap<>();
     private BollingerBandsCalculator.Bands[] bollingerBands = new BollingerBandsCalculator.Bands[0];
     private static final int BOLL_MIDDLE_COLOR = Color.YELLOW;
-    private static final int BOLL_OUTER_COLOR = Color.rgb(64, 196, 255);
-    private static final String[] INDICATOR_LABELS = {"10", "20", "50", "200", "SAR", "BOLL"};
-    public static final int SAR_CONTROL = 4;
-    public static final int ERASER_CONTROL = 6;
+    private static final int BOLL_OUTER_COLOR = Const.BOLL_OUTER_COLOR;
+    private static final String[] INDICATOR_LABELS = {"10", "20", "50", "200", "350", "SAR", "BOLL"};
+    public static final int AVERAGE_COUNT = 5;
+    private static final int[] AVERAGE_PERIODS = {10, 20, 50, 200, 350};
+    public static final int SAR_CONTROL = 5;
+    public static final int BOLL_CONTROL = 6;
+    public static final int ERASER_CONTROL = 7;
     // 画面表示最大のローソクの数
     private int maxStickCount;
     // 对小数四舍五入
@@ -131,11 +139,14 @@ public class StickView extends View {
         this.average20 = new ArrayList<>();
         this.average50 = new ArrayList<>();
         this.average200 = new ArrayList<>();
+        this.average350 = new ArrayList<>();
         this.calculate(this.stickList);
         this.calAverageLine(this.stickList, average10, 10);
         this.calAverageLine(this.stickList, average20, 20);
         this.calAverageLine(this.stickList, average50, 50);
         this.calAverageLine(this.stickList, average200, 200);
+        this.calAverageLine(this.stickList, average350, 350);
+        this.calculateAverageDirections();
         this.calculateSar(this.stickList);
         float[] closes = new float[this.stickList.size()];
         for (int i = 0; i < closes.length; i++) {
@@ -191,9 +202,9 @@ public class StickView extends View {
         }
         float dataMax = maxValue;
         float dataMin = minValue;
-        // 上下缩放：以价格区间中点为中心扩大显示范围，K线随之缩小
+        // 上下缩放：以价格区间中点为中心缩放显示范围，大于1时K线变矮，小于1时K线变高
         float zoom = activity.getPriceZoom();
-        if (zoom > 1f && !activity.isFearGreedSymbol() && maxValue > minValue) {
+        if (zoom != 1f && !activity.isFearGreedSymbol() && maxValue > minValue) {
             float mid = (maxValue + minValue) / 2f;
             float half = (maxValue - minValue) / 2f * zoom;
             maxValue = mid + half;
@@ -1088,6 +1099,45 @@ public class StickView extends View {
         canvas.drawLine(cx, cy - radius, cx, cy + radius, paint);
     }
 
+    private void calculateAverageDirections() {
+        float[] closes = new float[stickList.size()];
+        for (int i = 0; i < closes.length; i++) {
+            closes[i] = stickList.get(i).getClose();
+        }
+        for (int i = 0; i < AVERAGE_PERIODS.length; i++) {
+            averageDirections[i] = AverageTrend.direction(closes, AVERAGE_PERIODS[i]);
+        }
+    }
+
+    /* 在均线最右端画箭头：向上或向下，走平或数据不足时不画 */
+    private void drawAverageDirection(Canvas canvas, List<Point> averageList, int index) {
+        int direction = averageDirections[index];
+        if (direction == AverageTrend.FLAT || averageList.isEmpty()) {
+            return;
+        }
+        float size = 12 * getResources().getDisplayMetrics().density;
+        // 价格轴反转时，均线上升在屏幕上是向下，箭头与线的走势保持一致
+        int screenDirection = activity.isPriceAxisInverted() ? -direction : direction;
+        Point end = averageList.get(0);
+        // 三角形画在均线端点的右侧，均线对准三角形的中心（重心），避免挡住K线
+        float height = size * 1.2f;
+        float halfWidth = size * 0.7f;
+        float x = end.x + comnInfo.getStickWidth() / 2f
+                + 2 * getResources().getDisplayMetrics().density + halfWidth;
+        x = Math.min(x, getWidth() - halfWidth);
+        float tip = end.y - screenDirection * height * 2f / 3f;
+        float base = end.y + screenDirection * height / 3f;
+        Path arrow = new Path();
+        arrow.moveTo(x, tip);
+        arrow.lineTo(x - halfWidth, base);
+        arrow.lineTo(x + halfWidth, base);
+        arrow.close();
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(Const.AVERAGE_COLORS[index]);
+        canvas.drawPath(arrow, paint);
+    }
+
     private void drawContent(Canvas canvas) {
         if (activity.isFearGreedSymbol()) {
             this.drawFearGreedBands(canvas);
@@ -1097,15 +1147,23 @@ public class StickView extends View {
         }
         if (activity.isAverageDisplayed(0)) {
             this.drawAverageLine(canvas, average10, Const.AVERAGE_COLORS[0]);
+            this.drawAverageDirection(canvas, average10, 0);
         }
         if (activity.isAverageDisplayed(1)) {
             this.drawAverageLine(canvas, average20, Const.AVERAGE_COLORS[1]);
+            this.drawAverageDirection(canvas, average20, 1);
         }
         if (activity.isAverageDisplayed(2)) {
             this.drawAverageLine(canvas, average50, Const.AVERAGE_COLORS[2]);
+            this.drawAverageDirection(canvas, average50, 2);
         }
         if (activity.isAverageDisplayed(3)) {
             this.drawAverageLine(canvas, average200, Const.AVERAGE_COLORS[3]);
+            this.drawAverageDirection(canvas, average200, 3);
+        }
+        if (activity.isAverageDisplayed(4)) {
+            this.drawAverageLine(canvas, average350, Const.AVERAGE_COLORS[4]);
+            this.drawAverageDirection(canvas, average350, 4);
         }
         if (activity.isFearGreedSymbol() && activity.isFearGreedSarDisp) {
             this.drawSar(canvas, true);
@@ -1231,7 +1289,7 @@ public class StickView extends View {
                 continue;
             }
             int color = sar < stick.getClose()
-                    ? Color.parseColor("#00E676") : Color.parseColor("#FF5252");
+                    ? Const.SAR_RISING_COLOR : Const.SAR_FALLING_COLOR;
             if (outlined) {
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(outlineWidth);
@@ -1302,7 +1360,7 @@ public class StickView extends View {
         for (int i = 0; i < maxStickCount; i++) {
             StickInfo stickInfo = stickList.get(i);
             // 缩放后最高最低价格线显示在区域上下沿
-            boolean zoomed = (activity.getPriceZoom() > 1f || activity.getPricePan() != 0f)
+            boolean zoomed = (activity.getPriceZoom() != 1f || activity.getPricePan() != 0f)
                     && !activity.isFearGreedSymbol();
             if (stickInfo.isMaxValueStick()) {
                 drawPriceLimit(canvas, paint, stickInfo, true, zoomed);
@@ -1350,7 +1408,7 @@ public class StickView extends View {
         paint.setTextSize(Const.FONT_SIZE_LARGE);
         paint.setFakeBoldText(true);
         float padding = 8 * getResources().getDisplayMetrics().density;
-        boolean zoomed = activity.getPriceZoom() > 1f || activity.getPricePan() != 0f;
+        boolean zoomed = activity.getPriceZoom() != 1f || activity.getPricePan() != 0f;
         for (int i = 0; i < maxStickCount; i++) {
             StickInfo stick = stickList.get(i);
             for (int side = 0; side < 2; side++) {
@@ -1404,10 +1462,11 @@ public class StickView extends View {
         StickInfo latest = stickList.get(0);
         Float sar = sarValuesByDate.get(latest.getDate());
         int sarColor = sar != null && !Float.isNaN(sar)
-                ? (sar < latest.getClose() ? Color.parseColor("#00E676")
-                : Color.parseColor("#FF5252")) : Color.WHITE;
+                ? (sar < latest.getClose() ? Const.SAR_RISING_COLOR
+                : Const.SAR_FALLING_COLOR) : Color.WHITE;
         int[] colors = {Const.AVERAGE_COLORS[0], Const.AVERAGE_COLORS[1],
-                Const.AVERAGE_COLORS[2], Const.AVERAGE_COLORS[3], sarColor, BOLL_OUTER_COLOR};
+                Const.AVERAGE_COLORS[2], Const.AVERAGE_COLORS[3], Const.AVERAGE_COLORS[4],
+                sarColor, BOLL_OUTER_COLOR};
         for (int i = 0; i < INDICATOR_LABELS.length; i++) {
             paint.setColor(colors[i]);
             canvas.drawText(INDICATOR_LABELS[i], layout.getStart(i),
@@ -1469,7 +1528,8 @@ public class StickView extends View {
         if (y < indicatorBaseline(paint) + paint.ascent() || y > getHeight()) {
             return -1;
         }
-        return layout.hitTest(x);
+        // 只在数字（含左右少量余量）上命中，空白处不响应
+        return layout.hitTest(x, 4 * getResources().getDisplayMetrics().density);
     }
 
     /* タッチ箇所の価格と日付を描く */
