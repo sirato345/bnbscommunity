@@ -37,7 +37,6 @@ import com.finance.model.net.YahooIndexQuote;
 import com.finance.view.component.DateView;
 import com.finance.view.component.MacdView;
 import com.finance.view.component.StickView;
-import com.finance.view.component.macd.FearGreedAlignment;
 import com.finance.view.component.stick.ComnInfo;
 import com.finance.view.component.stick.CandleDateIndex;
 import com.finance.view.component.stick.IndexCandleMerger;
@@ -1567,12 +1566,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
 
     void toggleFearGreedChart() {
         if (isCryptoSymbol() || Const.Symbol.bmnr.toString().equals(symbol)) {
-            String displayedTimeFrame = intradayInterval == null ? timeFrame : intradayInterval;
-            if (!FearGreedAlignment.supports(displayedTimeFrame)) {
-                android.widget.Toast.makeText(this, "恐慌指数仅支持1D/3D/1W/1M/1Y周期",
-                        android.widget.Toast.LENGTH_SHORT).show();
-                return;
-            }
             Bundle previous = new Bundle();
             previous.putString(Const.KEY_SYMBOL, symbol);
             previous.putString(Const.KEY_TIME_FRAME, timeFrame);
@@ -1583,6 +1576,11 @@ public class ChartActivity extends FragmentActivity implements Observer,
             previous.putFloat("PriceZoom", priceZoom);
             previous.putBoolean("PriceAxisInverted", priceAxisInverted);
             previous.putString(Const.KEY_K_LINE, kLine);
+            // 不管当前是什么周期，切换到恐慌指数品种时都使用日线级别
+            if (intradayInterval != null || !Const.TimeFrame.d.toString().equals(timeFrame)) {
+                clearIntradaySelection();
+                timeFrame = Const.TimeFrame.d.toString();
+            }
             applySymbolSelection(Const.Symbol.fng.toString());
             fearGreedReturnState = previous;
             refreshSelectedSymbol();

@@ -706,10 +706,19 @@ public class MacdView  extends View {
         if (!(activity.isCryptoSymbol() || isBmnr) || !isFearGreedGaugeHit(event)) {
             return false;
         }
+        if (fearGreedPanel) {
+            // 返回时保持当前周期（日线），不恢复进入前的周期
+            setFearGreedPanel(false);
+            return true;
+        }
+        // 不管当前是什么周期，进入恐慌指数模式时都切换到日线级别
+        if (!"d".equals(timeFrame)) {
+            activity.selectCryptoTimeframe("d");
+        }
         if (!FearGreedAlignment.supports(timeFrame)) {
             return true;
         }
-        setFearGreedPanel(!fearGreedPanel);
+        setFearGreedPanel(true);
         return true;
     }
 

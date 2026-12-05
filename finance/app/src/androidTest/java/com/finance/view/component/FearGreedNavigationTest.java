@@ -48,7 +48,9 @@ public class FearGreedNavigationTest {
                 assertEquals("fng", activity.getSymbol());
                 doubleTapGauge(activity);
                 assertEquals("eth", activity.getSymbol());
-                assertEquals("5m", activity.getIntradayInterval());
+                // 切换到恐慌指数品种和返回时都使用日线级别，不恢复原来的5分钟周期
+                assertEquals(null, activity.getIntradayInterval());
+                assertEquals("d", activity.getTimeFrame());
             });
         }
     }
@@ -77,6 +79,9 @@ public class FearGreedNavigationTest {
                 singleTapGauge(activity, macd);
                 panelEnabled[0] = macd.isFearGreedPanel();
                 assertNotEquals(previousPanel, panelEnabled[0]);
+                // 进入恐慌指数模式时，不管原来是什么周期，都切换到日线
+                assertEquals("d", activity.getTimeFrame());
+                assertEquals(null, activity.getIntradayInterval());
                 doubleTapGauge(activity);
                 assertEquals("fng", activity.getSymbol());
                 activity.selectCryptoTimeframe("d");
@@ -85,7 +90,7 @@ public class FearGreedNavigationTest {
             scenario.onActivity(activity -> {
                 doubleTapGauge(activity);
                 assertEquals("btc", activity.getSymbol());
-                assertEquals("w", activity.getTimeFrame());
+                assertEquals("d", activity.getTimeFrame());
                 MacdView macd = findMacdView(activity.findViewById(android.R.id.content));
                 assertNotNull(macd);
                 assertEquals(panelEnabled[0], macd.isFearGreedPanel());
