@@ -206,8 +206,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
     private float pricePanStart;
     private boolean pricePanGesture;
     private static final float MAX_PRICE_ZOOM = 4f;
-    // K线最多比自动适配时高6倍
-    private static final float MIN_PRICE_ZOOM = 1f / 6f;
+    // K线最多比自动适配时高2倍
+    private static final float MIN_PRICE_ZOOM = 1f / 2f;
 
     public float getPriceZoom() {
         return priceZoom;
