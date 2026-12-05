@@ -93,6 +93,7 @@ public class NetOperatorYahoo extends Observable {
         switch (symbol) {
             case "btc":
             case "eth":
+            case "xrp":
                 return TimeZone.getTimeZone("UTC");
             case "nikkei":
                 return TimeZone.getTimeZone("Asia/Tokyo");
@@ -214,7 +215,7 @@ public class NetOperatorYahoo extends Observable {
     }
 
     private long[] getMissingCryptoHistoryRange(String symbol, List<String> records) {
-        if (!"btc".equals(symbol) && !"eth".equals(symbol)) {
+        if (!"btc".equals(symbol) && !"eth".equals(symbol) && !"xrp".equals(symbol)) {
             return null;
         }
 
@@ -259,7 +260,7 @@ public class NetOperatorYahoo extends Observable {
     }
 
     private boolean hasCompleteCryptoHistory(String symbol, List<String> records) {
-        if (!"btc".equals(symbol) && !"eth".equals(symbol)) {
+        if (!"btc".equals(symbol) && !"eth".equals(symbol) && !"xrp".equals(symbol)) {
             return true;
         }
 

@@ -10,5 +10,6 @@ public class BinanceSymbolTest {
     public void mapsCryptoSymbolsToBinanceSpotPairs() {
         assertEquals("BTCUSDT", BinanceSymbol.getPair("btc"));
         assertEquals("ETHUSDT", BinanceSymbol.getPair("eth"));
+        assertEquals("XRPUSDT", BinanceSymbol.getPair("xrp"));
     }
 }

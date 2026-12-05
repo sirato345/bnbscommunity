@@ -109,6 +109,7 @@ public class MyApp extends Application {
         switch (symbol) {
             case "btc":
             case "eth":
+            case "xrp":
                 timeZoneId = "UTC";
                 break;
             case "nikkei":
