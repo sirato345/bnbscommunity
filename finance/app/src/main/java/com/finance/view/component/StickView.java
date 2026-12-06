@@ -8,7 +8,10 @@ import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Point;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.MotionEvent;
@@ -72,6 +75,11 @@ public class StickView extends View {
     public static final int SAR_CONTROL = 5;
     public static final int BOLL_CONTROL = 6;
     public static final int ERASER_CONTROL = 7;
+    // 隐藏/显示所有画线和均线的眼睛图标，画在均线数字的左侧
+    public static final int EYE_CONTROL = 8;
+    // 控件在一行中的位置：眼睛(0)、均线等标签(1~7)、橡皮擦(8)
+    private static final int EYE_POSITION = 0;
+    private static final int ERASER_POSITION = INDICATOR_LABELS.length + 1;
     // 画面表示最大のローソクの数
     private int maxStickCount;
     // 对小数四舍五入
@@ -1160,39 +1168,44 @@ public class StickView extends View {
         } else {
             this.drawStick(canvas);
         }
-        if (activity.isAverageDisplayed(0)) {
+        // 眼睛图标隐藏时，不画均线和所有画线（画线编辑模式下仍显示，便于编辑）
+        boolean showOverlays = !activity.isOverlayHidden();
+        if (showOverlays && activity.isAverageDisplayed(0)) {
             this.drawAverageLine(canvas, average10, Const.AVERAGE_COLORS[0]);
             this.drawAverageDirection(canvas, average10, 0);
         }
-        if (activity.isAverageDisplayed(1)) {
+        if (showOverlays && activity.isAverageDisplayed(1)) {
             this.drawAverageLine(canvas, average20, Const.AVERAGE_COLORS[1]);
             this.drawAverageDirection(canvas, average20, 1);
         }
-        if (activity.isAverageDisplayed(2)) {
+        if (showOverlays && activity.isAverageDisplayed(2)) {
             this.drawAverageLine(canvas, average50, Const.AVERAGE_COLORS[2]);
             this.drawAverageDirection(canvas, average50, 2);
         }
-        if (activity.isAverageDisplayed(3)) {
+        if (showOverlays && activity.isAverageDisplayed(3)) {
             this.drawAverageLine(canvas, average200, Const.AVERAGE_COLORS[3]);
             this.drawAverageDirection(canvas, average200, 3);
         }
-        if (activity.isAverageDisplayed(4)) {
+        if (showOverlays && activity.isAverageDisplayed(4)) {
             this.drawAverageLine(canvas, average350, Const.AVERAGE_COLORS[4]);
             this.drawAverageDirection(canvas, average350, 4);
         }
-        if (activity.isFearGreedSymbol() && activity.isFearGreedSarDisp) {
+        if (showOverlays && activity.isFearGreedSymbol() && activity.isFearGreedSarDisp) {
             this.drawSar(canvas, true);
-        } else if (!activity.isFearGreedSymbol() && activity.isSarDisp) {
+        } else if (showOverlays && !activity.isFearGreedSymbol() && activity.isSarDisp) {
             this.drawSar(canvas);
         }
-        if (activity.isFearGreedSymbol() ? activity.isFearGreedBollDisp : activity.isBollDisp) {
+        if (showOverlays && (activity.isFearGreedSymbol()
+                ? activity.isFearGreedBollDisp : activity.isBollDisp)) {
             this.drawBollingerBands(canvas);
         }
         if (!activity.isFearGreedSymbol()) {
             this.drawText(canvas);
         }
         this.drawTouchedLine(canvas);
-        this.drawTrandLine(canvas);
+        if (showOverlays) {
+            this.drawTrandLine(canvas);
+        }
         if (!activity.isFearGreedSymbol()) {
             this.drawTDtdSequential(canvas);
         }
@@ -1453,15 +1466,22 @@ public class StickView extends View {
     }
 
     private IndicatorControlLayout indicatorLayout(Paint paint) {
-        float[] widths = new float[INDICATOR_LABELS.length + 1];
+        float[] widths = new float[INDICATOR_LABELS.length + 2];
+        widths[EYE_POSITION] = paint.getTextSize() * 1.2f;
         for (int i = 0; i < INDICATOR_LABELS.length; i++) {
-            widths[i] = paint.measureText(INDICATOR_LABELS[i]);
+            widths[i + 1] = paint.measureText(INDICATOR_LABELS[i]);
         }
-        widths[ERASER_CONTROL] = paint.getTextSize();
+        widths[ERASER_POSITION] = paint.getTextSize();
         IndicatorControlLayout layout = new IndicatorControlLayout(widths,
-                8 * getResources().getDisplayMetrics().density, getWidth());
+                8 * getResources().getDisplayMetrics().density,
+                getWidth() - indicatorLeftPadding());
         paint.setTextSize(paint.getTextSize() * layout.getScale());
         return layout;
+    }
+
+    /* 指示器一行距离左边框的留白 */
+    private float indicatorLeftPadding() {
+        return 4 * getResources().getDisplayMetrics().density;
     }
 
     private float indicatorBaseline(Paint paint) {
@@ -1482,12 +1502,99 @@ public class StickView extends View {
         int[] colors = {Const.AVERAGE_COLORS[0], Const.AVERAGE_COLORS[1],
                 Const.AVERAGE_COLORS[2], Const.AVERAGE_COLORS[3], Const.AVERAGE_COLORS[4],
                 sarColor, BOLL_OUTER_COLOR};
+        float pad = indicatorLeftPadding();
         for (int i = 0; i < INDICATOR_LABELS.length; i++) {
             paint.setColor(colors[i]);
-            canvas.drawText(INDICATOR_LABELS[i], layout.getStart(i),
+            canvas.drawText(INDICATOR_LABELS[i], pad + layout.getStart(i + 1),
                     indicatorBaseline(paint), paint);
         }
-        drawEraser(canvas, layout.getStart(ERASER_CONTROL), indicatorBaseline(paint), paint);
+        drawEye(canvas, pad + layout.getStart(EYE_POSITION), indicatorBaseline(paint), paint,
+                activity.isOverlayHiddenSetting());
+        drawEraser(canvas, pad + layout.getStart(ERASER_POSITION), indicatorBaseline(paint),
+                paint);
+    }
+
+    /* 神威的写轮眼（卡卡西）：红色眼珠、黑色外圈、三片宽大的黑色叶片和中间的红色瞳孔；隐藏时整体变灰 */
+    private void drawEye(Canvas canvas, float left, float baseline, Paint textPaint,
+                         boolean hidden) {
+        float size = eyeIconSize(textPaint);
+        float radius = size * 0.46f;
+        float centerX = left + size / 2;
+        // 图标底部离底边留出一点距离，不压到底部线
+        float centerY = baseline + textPaint.descent()
+                - 1.5f * getResources().getDisplayMetrics().density - radius;
+        int iris = hidden ? Color.rgb(120, 120, 120) : Color.rgb(230, 20, 20);
+        // 只画红色部分：黑色的外圈、叶片、弧线不画，用清除模式挖掉，露出后面的K线
+        int layer = canvas.saveLayer(centerX - radius - 2, centerY - radius - 2,
+                centerX + radius + 2, centerY + radius + 2, null);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setStyle(Paint.Style.FILL);
+        float irisRadius = radius * 0.9f;
+        paint.setColor(iris);
+        canvas.drawCircle(centerX, centerY, irisRadius, paint);
+        paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+        // 三片叶片组成的三角星：一片朝下，另两片朝左上、右上；尖端贴着外圈，叶片之间的凹口靠近中心
+        float tipRadius = irisRadius * 0.98f;
+        float notchRadius = irisRadius * 0.34f;
+        float tipHalfAngle = 7f;
+        Path star = new Path();
+        for (int i = 0; i < 3; i++) {
+            float base = 90 + i * 120;
+            float tipLeftX = polarX(centerX, base - tipHalfAngle, tipRadius);
+            float tipLeftY = polarY(centerY, base - tipHalfAngle, tipRadius);
+            if (i == 0) {
+                star.moveTo(tipLeftX, tipLeftY);
+            } else {
+                star.lineTo(tipLeftX, tipLeftY);
+            }
+            star.lineTo(polarX(centerX, base + tipHalfAngle, tipRadius),
+                    polarY(centerY, base + tipHalfAngle, tipRadius));
+            star.lineTo(polarX(centerX, base + 60, notchRadius),
+                    polarY(centerY, base + 60, notchRadius));
+        }
+        star.close();
+        canvas.drawPath(star, paint);
+        // 每个叶片尖端顺时针沿着眼珠内侧延伸出一条细弧线，半径逐渐变小，最后汇入下一片叶片
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeJoin(Paint.Join.ROUND);
+        paint.setStrokeWidth(Math.max(1f, radius * 0.075f));
+        int steps = 24;
+        for (int i = 0; i < 3; i++) {
+            Path swirl = new Path();
+            for (int k = 0; k <= steps; k++) {
+                float t = k / (float) steps;
+                float angle = 90 + i * 120 + 6 + 112 * t;
+                float swirlRadius = irisRadius * (0.93f - 0.27f * t);
+                float x = polarX(centerX, angle, swirlRadius);
+                float y = polarY(centerY, angle, swirlRadius);
+                if (k == 0) {
+                    swirl.moveTo(x, y);
+                } else {
+                    swirl.lineTo(x, y);
+                }
+            }
+            canvas.drawPath(swirl, paint);
+        }
+        // 中间的红色瞳孔
+        paint.setXfermode(null);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(iris);
+        canvas.drawCircle(centerX, centerY, radius * 0.22f, paint);
+        canvas.restoreToCount(layer);
+    }
+
+    private static float polarX(float centerX, float degrees, float distance) {
+        return centerX + (float) Math.cos(Math.toRadians(degrees)) * distance;
+    }
+
+    private static float polarY(float centerY, float degrees, float distance) {
+        return centerY + (float) Math.sin(Math.toRadians(degrees)) * distance;
+    }
+
+    /* 写轮眼图标比文字放大1.08倍 */
+    private float eyeIconSize(Paint textPaint) {
+        return textPaint.getTextSize() * 1.08f;
     }
 
     private void drawEraser(Canvas canvas, float left, float baseline, Paint textPaint) {
@@ -1543,8 +1650,16 @@ public class StickView extends View {
         if (y < indicatorBaseline(paint) + paint.ascent() || y > getHeight()) {
             return -1;
         }
-        // 只在数字（含左右少量余量）上命中，空白处不响应
-        return layout.hitTest(x, 4 * getResources().getDisplayMetrics().density);
+        // 只在图标或数字（含左右少量余量）上命中，空白处不响应
+        int position = layout.hitTest(x - indicatorLeftPadding(),
+                4 * getResources().getDisplayMetrics().density);
+        if (position < 0) {
+            return -1;
+        }
+        if (position == EYE_POSITION) {
+            return EYE_CONTROL;
+        }
+        return position == ERASER_POSITION ? ERASER_CONTROL : position - 1;
     }
 
     /* タッチ箇所の価格と日付を描く */

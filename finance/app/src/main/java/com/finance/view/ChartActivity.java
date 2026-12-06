@@ -254,6 +254,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
     public boolean isAvg200Disp = true;
     public boolean isAvg350Disp = true;
     public boolean isSarDisp;
+    // 眼睛图标：隐藏所有画线和均线
+    private boolean hideOverlays;
     public boolean isBollDisp;
     public boolean isFearGreedSarDisp;
     public boolean isFearGreedBollDisp;
@@ -288,8 +290,20 @@ public class ChartActivity extends FragmentActivity implements Observer,
         }
     }
 
+    /* 实际是否隐藏画线和均线：画线编辑模式下始终显示，便于编辑 */
+    public boolean isOverlayHidden() {
+        return hideOverlays && !isEidtMode;
+    }
+
+    /* 眼睛图标的状态 */
+    public boolean isOverlayHiddenSetting() {
+        return hideOverlays;
+    }
+
     private void toggleIndicatorControl(int row) {
-        if (row < StickView.AVERAGE_COUNT) {
+        if (row == StickView.EYE_CONTROL) {
+            hideOverlays = !hideOverlays;
+        } else if (row < StickView.AVERAGE_COUNT) {
             toggleAverageDisplay(row);
         } else if (row == StickView.SAR_CONTROL) {
             if (isFearGreedSymbol()) {
@@ -1640,6 +1654,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         outState.putBoolean("Avg200Disp", this.isAvg200Disp);
         outState.putBoolean("Avg350Disp", this.isAvg350Disp);
         outState.putBoolean("SarDisp", this.isSarDisp);
+        outState.putBoolean("HideOverlays", this.hideOverlays);
         outState.putBoolean("BollDisp", this.isBollDisp);
         outState.putBoolean("FearGreedSarDisp", this.isFearGreedSarDisp);
         outState.putBoolean("FearGreedBollDisp", this.isFearGreedBollDisp);
@@ -1667,6 +1682,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         this.isAvg200Disp = savedInstanceState.getBoolean("Avg200Disp", true);
         this.isAvg350Disp = savedInstanceState.getBoolean("Avg350Disp", true);
         this.isSarDisp = savedInstanceState.getBoolean("SarDisp");
+        this.hideOverlays = savedInstanceState.getBoolean("HideOverlays");
         this.isBollDisp = savedInstanceState.getBoolean("BollDisp");
         this.isFearGreedSarDisp = savedInstanceState.getBoolean("FearGreedSarDisp");
         this.isFearGreedBollDisp = savedInstanceState.getBoolean("FearGreedBollDisp");
@@ -2032,7 +2048,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
                             pendingIndicatorRow = indicatorRow;
                             indicatorDownX = event.getRawX();
                             indicatorDownY = event.getRawY();
-                            if (indicatorRow >= 0 && indicatorRow <= StickView.BOLL_CONTROL) {
+                            if (indicatorRow >= 0 && indicatorRow != StickView.ERASER_CONTROL) {
                                 isDispOperate = true;
                             }
                             int chartY = ajustPoint(event).y;

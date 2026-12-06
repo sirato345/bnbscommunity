@@ -160,7 +160,8 @@ public class FearGreedNavigationTest {
                     }
                 }
                 assertTrue(hitX >= 0);
-                assertEquals(0, firstHit[0]);
+                // 眼睛图标在均线数字的左侧，第一个均线数字不再从x=0开始
+                assertTrue(firstHit[0] > 0);
                 for (int i = 1; i < firstHit.length; i++) {
                     assertTrue("indicator order " + i, firstHit[i] > firstHit[i - 1]);
                 }
