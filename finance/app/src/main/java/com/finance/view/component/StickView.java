@@ -96,6 +96,8 @@ public class StickView extends View {
     private int selectedLineId = -1;
     private Point selectionDownPoint;
     private boolean selectionMoved;
+    // 手指移动超过很小的距离后才显示放大镜，轻点时的抖动不显示
+    private boolean dragStarted;
     private boolean selectedLineBlocksDrawing;
     private boolean ignoreGesture;
     private Bitmap loupeBitmap;
@@ -281,6 +283,7 @@ public class StickView extends View {
             }
             selectionDownPoint = new Point(point);
             selectionMoved = false;
+            dragStarted = false;
             boolean wavePoint = this.hitWavePoint(point);
             editGrabDx = 0;
             editGrabDy = 0;
@@ -307,11 +310,18 @@ public class StickView extends View {
             return;
         }
         if (action == MotionEvent.ACTION_MOVE
+                && getDistance(selectionDownPoint, point)
+                > 4 * getResources().getDisplayMetrics().density) {
+            dragStarted = true;
+        }
+        if (action == MotionEvent.ACTION_MOVE
                 && getDistance(selectionDownPoint, point) > TAP_SLOP_PX) {
             selectionMoved = true;
         }
         if (action == MotionEvent.ACTION_UP && LineSelectionGesture.isTap(selectionMoved,
-                getDistance(selectionDownPoint, point), TAP_SLOP_PX)) {
+                getDistance(selectionDownPoint, point), TAP_SLOP_PX,
+                editLine != null || channelLine != null,
+                4 * getResources().getDisplayMetrics().density)) {
             TrendLine hit = findSelectableLine(point);
             if (hit != null || selectedLineId != -1) {
                 selectedLineId = hit == null ? -1 : hit.getId();
@@ -1037,33 +1047,36 @@ public class StickView extends View {
         this.drawLoupe(canvas);
     }
 
-    /* 拖动画线端点时，在手指上方显示放大镜，便于对准 */
+    /* 拖动画线端点时，在手指左侧（放不下则右侧）显示放大镜，便于对准（水平线只有价格，不需要） */
     private void drawLoupe(Canvas canvas) {
-        if (currentPoint == null || channelLine != null || downPoint == null
+        if (currentPoint == null || channelLine != null || downPoint == null || !dragStarted
                 || stickList == null || stickList.isEmpty()) {
+            return;
+        }
+        boolean horizontal = !waveGesture && (editLine != null
+                ? editLine.getType() == TrendLine.TYPE_HORIZONTAL
+                : activity.getTrendLineType() == TrendLine.TYPE_HORIZONTAL);
+        if (horizontal) {
             return;
         }
         float density = getResources().getDisplayMetrics().density;
         float radius = 60 * density;
-        float gap = 10 * density;  // 减小间距，让放大镜靠近手指
+        float gap = 24 * density;  // 留出手指的宽度，放大镜不压在手指上
         float scale = 2.5f;
         float fx = currentPoint.x;
         float fy = currentPoint.y;
-        
-        // 竖直位置：优先在手指上方，如果超出上边界则向下调整至完整显示
-        float cy = fy - radius - gap;
-        if (cy - radius < 0) {
-            cy = radius;  // 调整圆心位置使放大镜完整显示在上边界处
-        }
-        
-        // 水平位置：优先左侧，如果超出左边界则限制在左边界（显示不全也可以，不要跳）
+
+        // 竖直位置：与手指同高，放大镜始终在手指的左侧或右侧，不盖住手指
+        float cy = Math.max(radius, Math.min(fy, getHeight() - radius));
+
+        // 水平位置：优先左侧，左侧放不下时换到右侧
         float cx = fx - radius - gap;
         if (cx - radius < 0) {
-            cx = radius;  // 限制在左边界
+            cx = fx + radius + gap;
         }
-        // 右侧也超出则限制在右边界
+        // 两侧都放不下（屏幕很窄）时，限制在画面内
         if (cx + radius > comnInfo.getScreenWidth()) {
-            cx = comnInfo.getScreenWidth() - radius;
+            cx = Math.max(radius, Math.min(cx, comnInfo.getScreenWidth() - radius));
         }
         
         // 先把手指周围的内容画到独立位图，不受K线区域边沿裁剪，再贴进圆形放大镜

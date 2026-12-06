@@ -15,6 +15,15 @@ public class LineSelectionGestureTest {
     }
 
     @Test
+    public void smallDragOnSelectedLineIsAnEditNotATap() {
+        // 从线上开始的拖动，超过很小的距离就是编辑，不能当点按丢弃
+        assertFalse(LineSelectionGesture.isTap(false, 10, 30, true, 4));
+        assertTrue(LineSelectionGesture.isTap(false, 3, 30, true, 4));
+        // 不是从线上开始的手势保持原来的点按判定
+        assertTrue(LineSelectionGesture.isTap(false, 10, 30, false, 4));
+    }
+
+    @Test
     public void onlyAllowsDrawingWhenNoLineIsSelectedOrGestureStartsOnSelectedLine() {
         assertTrue(LineSelectionGesture.canStartDrawing(false, false));
         assertTrue(LineSelectionGesture.canStartDrawing(false, true));

@@ -64,19 +64,19 @@ public class Const {
 
     public static final float CHART_LINE_WIDTH = 6f;
 
-    // 10/20/50/200/350日均线的颜色（白、黄、亮橙、青、玫红）
-    public static final int[] AVERAGE_COLORS =
-            {0xFFFFFFFF, 0xFFFFFF00, 0xFFFF9100, 0xFF00FFFF, 0xFFFF4081};
     // SAR在价格下方（上涨）/上方（下跌）的颜色
     public static final int SAR_RISING_COLOR = 0xFF00E676;
     public static final int SAR_FALLING_COLOR = 0xFFFF5252;
     // 布林带外轨颜色
     public static final int BOLL_OUTER_COLOR = 0xFF40C4FF;
-    // 画线颜色选择：与均线颜色和顺序一致，再加上SAR的绿和BOLL的蓝
+    // 10/20/50/200/350日均线的颜色（SAR绿、黄、亮橙、青、玫红）
+    public static final int[] AVERAGE_COLORS =
+            {SAR_RISING_COLOR, 0xFFFFFF00, 0xFFFF9100, 0xFF00FFFF, 0xFFFF4081};
+    // 画线颜色选择：与均线颜色和顺序一致，再加上BOLL的蓝（SAR的绿已是10日线的颜色）
     public static final int[] TREND_COLORS = {
             AVERAGE_COLORS[0], AVERAGE_COLORS[1], AVERAGE_COLORS[2],
             AVERAGE_COLORS[3], AVERAGE_COLORS[4],
-            SAR_RISING_COLOR, BOLL_OUTER_COLOR};
+            BOLL_OUTER_COLOR};
     public static final float TREND_LINE_WIDTH = CHART_LINE_WIDTH * 0.8f;
 
     // 編集要否の距離

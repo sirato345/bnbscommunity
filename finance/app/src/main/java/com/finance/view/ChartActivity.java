@@ -236,7 +236,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         return waveDraft;
     }
     private static final int[] TREND_COLORS = Const.TREND_COLORS;
-    private int trendLineType;
+    private int trendLineType = TrendLine.TYPE_HORIZONTAL;
     private int trendColorIndex;
     private LinearLayout trendToolContainer;
     private final List<TextView> trendTypeButtons = new ArrayList<>();
@@ -2410,7 +2410,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
         if (trendToolContainer == null) {
             trendToolContainer = new LinearLayout(this);
             trendToolContainer.setOrientation(LinearLayout.VERTICAL);
-            for (int i = 0; i < TREND_TYPE_LABELS.length; i++) {
+            // 线段已从画线工具中去掉（已保存的线段仍可显示和编辑），按钮从射线开始
+            for (int i = TrendLine.TYPE_RAY; i < TREND_TYPE_LABELS.length; i++) {
                 final int type = i;
                 TextView button = createToolButton();
                 button.setOnClickListener(v -> {
@@ -2419,7 +2420,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
                     updateTrendToolButtons();
                 });
                 trendTypeButtons.add(button);
-                // 后加入的在上方：从上到下为 箱体、斐波、通道、水平、射线、线段
+                // 后加入的在上方：从上到下为 波浪、箱体、斐波、通道、水平、射线
                 trendToolContainer.addView(button, 0);
             }
             trendColorButton = createToolButton();
@@ -2467,8 +2468,9 @@ public class ChartActivity extends FragmentActivity implements Observer,
     private void updateTrendToolButtons() {
         for (int i = 0; i < trendTypeButtons.size(); i++) {
             TextView button = trendTypeButtons.get(i);
-            button.setText(TREND_TYPE_LABELS[i]);
-            button.setTextColor(i == trendLineType
+            int type = i + TrendLine.TYPE_RAY;
+            button.setText(TREND_TYPE_LABELS[type]);
+            button.setTextColor(type == trendLineType
                     ? Color.rgb(66, 165, 245) : Color.WHITE);
         }
         trendColorButton.setText("颜色");
