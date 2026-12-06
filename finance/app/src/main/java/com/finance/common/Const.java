@@ -17,7 +17,7 @@ public class Const {
 
     public static final String ERR_FILE = "finance_err_";
 
-    public static final int DB_VERSION = 14;
+    public static final int DB_VERSION = 15;
 
     public static String[] timeFrames = new String[] { "d", "w", "m", "q", "y" };
 
@@ -108,14 +108,22 @@ public class Const {
     }
     // ローソク線タイプ
     public enum Symbol {
-        btc, eth, xrp, dow, sp500, nasdaq, nikkei, usdx, usbond, bmnr, xauusd, xagusd, fng
+        btc, eth, xrp, dow, sp500, nasdaq, nikkei, usdx, usbond, bmnr, mstr, xauusd, xagusd, fng
     }
 
+    /* BMNR类股票（与加密货币相关，使用恐慌指数图标和盘外报价） */
+    public static boolean isBmnrClassSymbol(String symbol) {
+        return Symbol.bmnr.toString().equals(symbol)
+                || Symbol.mstr.toString().equals(symbol);
+    }
+
+    /* 使用Yahoo实时报价（指数、BMNR类股票）的品种，日经指数按东京交易时间处理 */
     public static boolean isUsIndexSymbol(String symbol) {
         return Symbol.dow.toString().equals(symbol)
                 || Symbol.sp500.toString().equals(symbol)
                 || Symbol.nasdaq.toString().equals(symbol)
-                || Symbol.bmnr.toString().equals(symbol);
+                || Symbol.nikkei.toString().equals(symbol)
+                || isBmnrClassSymbol(symbol);
     }
     // 表示モード（缩小）
     public static final int ZOOM_IN = 10;

@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:divider="@drawable/button_symbol"
-    android:weightSum="30.8"
+    android:weightSum="35.8"
     android:layout_marginTop="10dp"
     android:layout_marginBottom="10dp"
     android:layout_marginRight="8dp"
@@ -41,12 +41,12 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:text="@string/symbol_bmnr"
+            android:text="@string/symbol_xrp"
             android:textSize="@dimen/button_text_size"
             android:layout_margin="1dp"
             android:background="@drawable/button_symbol"
-            android:id="@+id/button_bmnr"
-            android:onClick="onClick_Bmnr" />
+            android:id="@+id/button_xrp"
+            android:onClick="onClick_Xrp" />
     </LinearLayout>
     <LinearLayout
         android:orientation="horizontal"
@@ -58,6 +58,43 @@
             android:layout_width="0dp"
             android:layout_weight="1"
             android:layout_height="match_parent"
+            android:text="@string/symbol_bmnr"
+            android:textSize="@dimen/button_text_size"
+            android:layout_margin="1dp"
+            android:background="@drawable/button_symbol"
+            android:id="@+id/button_bmnr"
+            android:onClick="onClick_Bmnr" />
+        <Button
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:text="@string/symbol_mstr"
+            android:textSize="@dimen/button_text_size"
+            android:layout_margin="1dp"
+            android:background="@drawable/button_symbol"
+            android:id="@+id/button_mstr"
+            android:onClick="onClick_Mstr" />
+        <Button
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:text="@string/symbol_fng"
+            android:textSize="@dimen/button_text_size"
+            android:layout_margin="1dp"
+            android:background="@drawable/button_symbol"
+            android:id="@+id/button_fng"
+            android:onClick="onClick_Fng" />
+    </LinearLayout>
+    <LinearLayout
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="5"
+        android:weightSum="3">
+        <Button
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
             android:text="@string/symbol_dollor"
             android:textSize="@dimen/button_text_size"
             android:layout_margin="1dp"
@@ -78,12 +115,12 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:text="@string/symbol_fng"
+            android:text="@string/symbol_nikkei"
             android:textSize="@dimen/button_text_size"
             android:layout_margin="1dp"
             android:background="@drawable/button_symbol"
-            android:id="@+id/button_fng"
-            android:onClick="onClick_Fng" />
+            android:id="@+id/button_nikkei"
+            android:onClick="onClick_Nikkei" />
     </LinearLayout>
     <LinearLayout
         android:orientation="horizontal"

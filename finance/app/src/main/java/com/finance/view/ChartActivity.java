@@ -893,7 +893,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
     }
 
     private void requestYahooIndex() {
-        if (Const.Symbol.bmnr.toString().equals(symbol) && isBmnrRateLimited()) {
+        if (Const.isBmnrClassSymbol(symbol) && isBmnrRateLimited()) {
             return;
         }
         indexQuoteLoading = true;
@@ -908,7 +908,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
                 return;
             }
             if (error != null || quote == null) {
-                if (Const.Symbol.bmnr.toString().equals(responseSymbol)
+                if (Const.isBmnrClassSymbol(responseSymbol)
                         && "Yahoo index HTTP 429".equals(error)) {
                     noteYahooRateLimit();
                 }
@@ -918,11 +918,11 @@ public class ChartActivity extends FragmentActivity implements Observer,
                 macdView.invalidate();
                 return;
             }
-            if (Const.Symbol.bmnr.toString().equals(responseSymbol) && isBmnrRateLimited()) {
+            if (Const.isBmnrClassSymbol(responseSymbol) && isBmnrRateLimited()) {
                 return;
             }
-            if (Const.Symbol.bmnr.toString().equals(responseSymbol) && quote.fullDayPrice == null) {
-                LogWriter.getInstance(this).error("BMNR full-day price is missing or invalid");
+            if (Const.isBmnrClassSymbol(responseSymbol) && quote.fullDayPrice == null) {
+                LogWriter.getInstance(this).error(responseSymbol + " full-day price is missing or invalid");
             }
             if (indexQuote != null && quote.quoteTime < indexQuote.quoteTime) {
                 indexQuoteFailed = true;
@@ -1566,7 +1566,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
     }
 
     void toggleFearGreedChart() {
-        if (isCryptoSymbol() || Const.Symbol.bmnr.toString().equals(symbol)) {
+        if (isCryptoSymbol() || Const.isBmnrClassSymbol(symbol)) {
             Bundle previous = new Bundle();
             previous.putString(Const.KEY_SYMBOL, symbol);
             previous.putString(Const.KEY_TIME_FRAME, timeFrame);
@@ -1588,7 +1588,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         } else if (isFearGreedSymbol()) {
             Bundle previous = fearGreedReturnState;
             if (previous == null || (!isCryptoSymbol(previous.getString(Const.KEY_SYMBOL))
-                    && !Const.Symbol.bmnr.toString().equals(previous.getString(Const.KEY_SYMBOL)))) {
+                    && !Const.isBmnrClassSymbol(previous.getString(Const.KEY_SYMBOL)))) {
                 selectSymbol(Const.Symbol.btc);
                 return;
             }

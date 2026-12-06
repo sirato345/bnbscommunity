@@ -37,6 +37,8 @@ public class NetConnectorYahooIndex
             case "sp500": return "%5EGSPC";
             case "nasdaq": return "%5EIXIC";
             case "bmnr": return "BMNR";
+            case "mstr": return "MSTR";
+            case "nikkei": return "%5EN225";
             default: throw new IllegalArgumentException("Unsupported index: " + symbol);
         }
     }
@@ -98,14 +100,17 @@ public class NetConnectorYahooIndex
         long postmarketOpen = postmarket == null ? 0 : postmarket.optLong("start", 0);
         long postmarketClose = postmarket == null ? 0 : postmarket.optLong("end", 0);
         float fullDay = (float) meta.optDouble("fulldayPrice", Double.NaN);
-        Float fullDayPrice = "BMNR".equals(expectedTicker)
+        boolean bmnrClass = "BMNR".equals(expectedTicker) || "MSTR".equals(expectedTicker);
+        Float fullDayPrice = bmnrClass
                 && Float.isFinite(fullDay) && fullDay > 0 ? fullDay : null;
         if (quoteTime <= 0 || openTime <= 0 || closeTime <= openTime
                 || !Float.isFinite(price) || price <= 0) {
             throw new IOException("Invalid Yahoo index quote or market session");
         }
         SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd", Locale.US);
-        format.setTimeZone(TimeZone.getTimeZone("America/New_York"));
+        // 日期按交易所所在时区计算，与历史日线的日期一致（日经指数为东京时间）
+        format.setTimeZone(TimeZone.getTimeZone(
+                meta.optString("exchangeTimezoneName", "America/New_York")));
         String date = format.format(new Date(quoteTime * 1000L));
         JSONArray timestamps = result.getJSONArray("timestamp");
         JSONObject values = result.getJSONObject("indicators").getJSONArray("quote").getJSONObject(0);
@@ -132,7 +137,7 @@ public class NetConnectorYahooIndex
             high = Math.max(high, Math.max(open, price));
             low = Math.min(low, Math.min(open, price));
             Float previousClose = null;
-            if ("BMNR".equals(expectedTicker) && closes != null) {
+            if (bmnrClass && closes != null) {
                 for (int j = i - 1; j >= 0; j--) {
                     long previousTime = timestamps.optLong(j, 0);
                     if (previousTime <= 0 || date.compareTo(

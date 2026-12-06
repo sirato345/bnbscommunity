@@ -23,6 +23,7 @@ import com.finance.R;
 import com.finance.common.Const;
 import com.finance.common.LogWriter;
 import com.finance.model.net.YahooIndexQuote;
+import com.finance.model.net.JpMarketSchedule;
 import com.finance.model.net.UsMarketSchedule;
 import com.finance.view.ChartActivity;
 import com.finance.view.component.macd.MacdDivergenceCalculator;
@@ -206,7 +207,7 @@ public class MacdView  extends View {
         this.timeFrame = timeFrame;
         // Only reset fearGreedPanel when symbol changes, not when timeFrame changes
         if (symbolChanged) {
-            boolean isBmnr = Const.Symbol.bmnr.toString().equals(symbol);
+            boolean isBmnr = Const.isBmnrClassSymbol(symbol);
             if (!(activity.isCryptoSymbol() || isBmnr) || !FearGreedAlignment.supports(timeFrame)) {
                 fearGreedPanel = false;
             }
@@ -664,7 +665,7 @@ public class MacdView  extends View {
 
     RectF getFearGreedGaugeBounds() {
         if (!(activity.isCryptoSymbol() || activity.isFearGreedSymbol()
-                || Const.Symbol.bmnr.toString().equals(symbol))) {
+                || Const.isBmnrClassSymbol(symbol))) {
             return null;
         }
         float density = getResources().getDisplayMetrics().density;
@@ -705,7 +706,7 @@ public class MacdView  extends View {
     }
 
     public boolean handleFearGreedGaugeTap(MotionEvent event) {
-        boolean isBmnr = Const.Symbol.bmnr.toString().equals(symbol);
+        boolean isBmnr = Const.isBmnrClassSymbol(symbol);
         if (!(activity.isCryptoSymbol() || isBmnr) || !isFearGreedGaugeHit(event)) {
             return false;
         }
@@ -2349,7 +2350,7 @@ public class MacdView  extends View {
             YahooIndexQuote quote = activity.getIndexQuote();
             long now = System.currentTimeMillis() / 1000;
             String label;
-            if (Const.Symbol.bmnr.toString().equals(symbol) && activity.isBmnrRateLimited()) {
+            if (Const.isBmnrClassSymbol(symbol) && activity.isBmnrRateLimited()) {
                 label = getResources().getString(R.string.index_quote_rate_limited);
             } else if (activity.isIndexQuoteFailed()) {
                 label = getResources().getString(R.string.index_quote_error);
@@ -2359,7 +2360,9 @@ public class MacdView  extends View {
                 label = getResources().getString(R.string.index_quote_stale);
             } else {
                 boolean marketOpen = quote.isMarketOpen(now);
-                long seconds = (marketOpen ? quote.marketClose : UsMarketSchedule.nextOpen(now)) - now;
+                long nextOpen = Const.Symbol.nikkei.toString().equals(symbol)
+                        ? JpMarketSchedule.nextOpen(now) : UsMarketSchedule.nextOpen(now);
+                long seconds = (marketOpen ? quote.marketClose : nextOpen) - now;
                 long minutes = (seconds + 59) / 60;
                 label = getResources().getString(marketOpen ? R.string.index_next_close
                                 : R.string.index_next_open,
@@ -2373,7 +2376,7 @@ public class MacdView  extends View {
             String extendedPrice = null;
             Float extendedPriceValue = null;
             boolean fullDayLabel = false;
-            if (Const.Symbol.bmnr.toString().equals(symbol)) {
+            if (Const.isBmnrClassSymbol(symbol)) {
                 if (showOtcQuote(quote, now)) {
                     fullDayLabel = true;
                     if (quote == null || quote.fullDayPrice == null) {
@@ -2514,6 +2517,9 @@ public class MacdView  extends View {
         if (Const.Symbol.bmnr.toString().equals(symbol)) {
             return replace(getResources().getString(R.string.symbol_bmnr));
         }
+        if (Const.Symbol.mstr.toString().equals(symbol)) {
+            return replace(getResources().getString(R.string.symbol_mstr));
+        }
         if (Const.Symbol.xauusd.toString().equals(symbol)) {
             return replace(getResources().getString(R.string.symbol_gold));
         }
@@ -2566,9 +2572,10 @@ public class MacdView  extends View {
         boolean cryptoMenu = isCryptoMenuSymbol(selectedSymbol);
         Const.Symbol[] symbols = cryptoMenu
                 ? new Const.Symbol[] {Const.Symbol.btc, Const.Symbol.eth, Const.Symbol.xrp,
-                        Const.Symbol.bmnr, Const.Symbol.fng}
+                        Const.Symbol.bmnr, Const.Symbol.mstr, Const.Symbol.fng}
                 : new Const.Symbol[] {Const.Symbol.dow, Const.Symbol.sp500,
-                        Const.Symbol.nasdaq, Const.Symbol.usdx, Const.Symbol.usbond};
+                        Const.Symbol.nasdaq, Const.Symbol.usdx, Const.Symbol.usbond,
+                        Const.Symbol.nikkei};
         List<Const.Symbol> otherSymbols = new ArrayList<>();
         for (Const.Symbol optionSymbol : symbols) {
             if (optionSymbol != selectedSymbol) {
@@ -2667,6 +2674,8 @@ public class MacdView  extends View {
                 return replace(getResources().getString(R.string.symbol_usbond));
             case bmnr:
                 return replace(getResources().getString(R.string.symbol_bmnr));
+            case mstr:
+                return replace(getResources().getString(R.string.symbol_mstr));
             case xauusd:
                 return replace(getResources().getString(R.string.symbol_gold));
             case xagusd:
@@ -2679,7 +2688,7 @@ public class MacdView  extends View {
     private boolean isCryptoMenuSymbol(Const.Symbol target) {
         return target == Const.Symbol.btc || target == Const.Symbol.eth
                 || target == Const.Symbol.xrp
-                || target == Const.Symbol.bmnr || target == Const.Symbol.fng;
+                || Const.isBmnrClassSymbol(target.toString()) || target == Const.Symbol.fng;
     }
 
     /* 单击事件，由Activity转发事件 */
