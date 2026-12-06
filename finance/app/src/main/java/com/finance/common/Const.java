@@ -47,6 +47,9 @@ public class Const {
 
     // 文字サイズ
     public static final int FONT_SIZE = 40;
+    // 恐慌指数、Z-Score画面的色带颜色（绿：80以上，红：20以下）
+    public static final int BAND_GREEN_COLOR = 0x6600C07A;
+    public static final int BAND_RED_COLOR = 0x66FF3B3B;
     // 恐慌指数画面的背景
     public static final int FEAR_GREED_BACKGROUND = 0xFF000000;
 

@@ -19,6 +19,12 @@ public final class FearGreedAlignment {
     }
 
     public static Map<String, Float> latestByPeriod(List<String> records, String timeframe) {
+        return latestByPeriod(records, timeframe, 0f, 100f);
+    }
+
+    /* 取每个周期内最新一天的值；值必须在[min,max]范围内（Z-Score等指标范围不同） */
+    public static Map<String, Float> latestByPeriod(List<String> records, String timeframe,
+                                                    float min, float max) {
         Map<String, Float> values = new HashMap<>();
         Map<String, LocalDate> latestDates = new HashMap<>();
         for (String record : records) {
@@ -33,7 +39,7 @@ public final class FearGreedAlignment {
                 throw new IllegalArgumentException("Invalid fear and greed date: " + fields[0], e);
             }
             float score = Float.parseFloat(fields[4]);
-            if (!Float.isFinite(score) || score < 0 || score > 100) {
+            if (!Float.isFinite(score) || score < min || score > max) {
                 throw new IllegalArgumentException("Invalid fear and greed score: " + fields[4]);
             }
             String key = periodKey(date, timeframe);

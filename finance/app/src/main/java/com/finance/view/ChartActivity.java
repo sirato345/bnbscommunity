@@ -37,8 +37,9 @@ import com.finance.model.net.YahooIndexQuote;
 import com.finance.view.component.DateView;
 import com.finance.view.component.MacdView;
 import com.finance.view.component.StickView;
-import com.finance.view.component.stick.ComnInfo;
 import com.finance.view.component.stick.CandleDateIndex;
+import com.finance.view.component.stick.ComnInfo;
+import com.finance.view.component.macd.FearGreedAlignment;
 import com.finance.view.component.stick.IndexCandleMerger;
 import com.finance.view.component.stick.PriceAxisPan;
 import com.finance.view.component.stick.StickInfo;
@@ -378,6 +379,9 @@ public class ChartActivity extends FragmentActivity implements Observer,
             requestFearGreedIndex();
             return;
         }
+        if (Const.Symbol.btc.toString().equals(symbol) && macdView.isZScorePanel()) {
+            requestZScoreData();
+        }
         if (isCryptoSymbol()) {
             loadCachedFearGreedRecords();
             requestFearGreedIndex();
@@ -412,6 +416,15 @@ public class ChartActivity extends FragmentActivity implements Observer,
         } else if (updateIntraday && app.isNeedConnect(symbol)) {
             loadDailyDataIfNeeded(symbol, latestDbDate);
         }
+    }
+
+    /* BTC的MVRV Z-Score：先显示缓存，缓存过期时联网更新 */
+    public void requestZScoreData() {
+        com.finance.model.net.MvrvZScore.refreshIfDue(this, records -> runOnUiThread(() -> {
+            if (Const.Symbol.btc.toString().equals(symbol)) {
+                macdView.setZScoreRecords(records);
+            }
+        }));
     }
 
     private void requestFearGreedIndex() {
@@ -1544,6 +1557,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
             pricePan = 0f;
             macd = Const.Macd.Both.toString();
             macdView.setFearGreedPanel(false);
+            macdView.setZScorePanel(false);
         }
         if (intradayInterval != null && isCryptoSymbol()
                 && isCryptoSymbol(newSymbol)) {
@@ -1577,8 +1591,9 @@ public class ChartActivity extends FragmentActivity implements Observer,
             previous.putFloat("PriceZoom", priceZoom);
             previous.putBoolean("PriceAxisInverted", priceAxisInverted);
             previous.putString(Const.KEY_K_LINE, kLine);
-            // 不管当前是什么周期，切换到恐慌指数品种时都使用日线级别
-            if (intradayInterval != null || !Const.TimeFrame.d.toString().equals(timeFrame)) {
+            // 当前周期恐慌指数支持（日、3日、周、月、年）时保持不变，不支持的周期才使用日线
+            String displayedTimeFrame = intradayInterval == null ? timeFrame : intradayInterval;
+            if (!FearGreedAlignment.supports(displayedTimeFrame)) {
                 clearIntradaySelection();
                 timeFrame = Const.TimeFrame.d.toString();
             }
@@ -1630,6 +1645,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         outState.putBoolean("FearGreedBollDisp", this.isFearGreedBollDisp);
         outState.putBooleanArray("FearGreedAverageDisp", fearGreedAverageDisp);
         outState.putBoolean("FearGreedPanel", macdView.isFearGreedPanel());
+        outState.putBoolean("ZScorePanel", macdView.isZScorePanel());
         outState.putFloat("PricePan", pricePan);
         outState.putBoolean("PriceAxisInverted", priceAxisInverted);
         outState.putBundle("FearGreedReturnState", fearGreedReturnState);
@@ -1661,6 +1677,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
                     fearGreedAverageDisp.length);
         }
         macdView.setFearGreedPanel(savedInstanceState.getBoolean("FearGreedPanel"));
+        macdView.setZScorePanel(savedInstanceState.getBoolean("ZScorePanel"));
         this.pricePan = savedInstanceState.getFloat("PricePan", 0f);
         this.priceAxisInverted = savedInstanceState.getBoolean("PriceAxisInverted", false);
         fearGreedReturnState = savedInstanceState.getBundle("FearGreedReturnState");
@@ -1696,7 +1713,15 @@ public class ChartActivity extends FragmentActivity implements Observer,
     @Override
     /* 长按：用于显示选中位置的价格和日期 */
     public void onLongPress(MotionEvent e) {
-        if (fearGreedGaugeGesture || mCurrentMotionX == 0 ||
+        // 长按恐慌指数仪表：BTC时切换Z-Score面板
+        if (fearGreedGaugeGesture) {
+            if (!isEidtMode && macdView.handleFearGreedGaugeLongPress(e)) {
+                macdView.performHapticFeedback(
+                        android.view.HapticFeedbackConstants.LONG_PRESS);
+            }
+            return;
+        }
+        if (mCurrentMotionX == 0 ||
                 mCurrentMotionY == 0 ||
                 Math.abs(mCurrentMotionX - mLastMotionX) > 10 ||
                 Math.abs(mCurrentMotionY - mLastMotionY) > 10) {
@@ -1962,7 +1987,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
                     return true;
                 }
                 Point editPoint = this.ajustPoint(event);
-                if (macdView.isFearGreedPanel()
+                if (macdView.isIndicatorPanel()
                         && editPoint.y >= comnInfo.getStickHeight()
                         && editPoint.y < comnInfo.getStickHeight() + comnInfo.getMacdHeight()) {
                     return true;
@@ -2210,7 +2235,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         }
         if(isEidtMode) {
             Point point = this.ajustPoint(e);
-            if (macdView.isFearGreedPanel() && point.y >= comnInfo.getStickHeight()
+            if (macdView.isIndicatorPanel() && point.y >= comnInfo.getStickHeight()
                     && point.y < comnInfo.getStickHeight() + comnInfo.getMacdHeight()) {
                 return true;
             }
@@ -2235,7 +2260,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         bandle.putString(Const.KEY_K_LINE, this.kLine);
         bandle.putString(Const.KEY_TIME_FRAME, this.timeFrame);
         bandle.putString("IntradayInterval", this.intradayInterval);
-        bandle.putBoolean("FearGreedPanel", macdView.isFearGreedPanel());
+        bandle.putBoolean("FearGreedPanel", macdView.isIndicatorPanel());
         intent.putExtras(bandle);
         // 子画面起動
         startActivityForResult(intent, Const.REQUEST_CODE);

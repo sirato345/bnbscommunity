@@ -177,6 +177,16 @@ public class MacdView  extends View {
     private final Map<String, Float> fearGreedCandleValues = new HashMap<>();
     private String fearGreedValuesTimeframe;
     private float[] visibleFearGreedValues = new float[0];
+    // BTC的MVRV Z-Score面板（与恐慌指数面板互斥）
+    private boolean zScorePanel;
+    private List<String> zScoreRecords = new ArrayList<>();
+    private Map<String, Float> zScoreValues = new HashMap<>();
+    private final Map<String, Float> zScoreCandleValues = new HashMap<>();
+    private String zScoreValuesTimeframe;
+    private float[] visibleZScoreValues = new float[0];
+    private static final float Z_AXIS_MIN = -1f;
+    private static final float Z_AXIS_MAX = 10f;
+    private static final int Z_SCORE_COLOR = 0xFFFFA726;
 
     public MacdView(Context context) {
         super(context);
@@ -211,8 +221,14 @@ public class MacdView  extends View {
             if (!(activity.isCryptoSymbol() || isBmnr) || !FearGreedAlignment.supports(timeFrame)) {
                 fearGreedPanel = false;
             }
+            // Z-Score面板只用于BTC，切换到其他品种时关闭
+            if (!Const.Symbol.btc.toString().equals(symbol)
+                    || !FearGreedAlignment.supports(timeFrame)) {
+                zScorePanel = false;
+            }
         }
         ensureFearGreedValues();
+        ensureZScoreValues();
         this.macdType = macdType;
         this.kLine = kLine;
         this.comnInfo = comnInfo;
@@ -251,6 +267,7 @@ public class MacdView  extends View {
         // 画面表示最大のローソクの数
         this.maxStickCount = comnInfo.getMaxStickCount(stickList.size());
         updateVisibleFearGreedValues();
+        updateVisibleZScoreValues();
         this.calculate();
         this.calculateKdj();
         this.calculateSignals();
@@ -260,12 +277,79 @@ public class MacdView  extends View {
         return fearGreedPanel;
     }
 
+    public boolean isZScorePanel() {
+        return zScorePanel;
+    }
+
+    /* MACD区域被恐慌指数或Z-Score面板替代 */
+    public boolean isIndicatorPanel() {
+        return fearGreedPanel || zScorePanel;
+    }
+
     public void setFearGreedPanel(boolean enabled) {
         fearGreedPanel = enabled;
         if (enabled) {
+            zScorePanel = false;
             updateVisibleFearGreedValues();
         }
         invalidate();
+    }
+
+    public void setZScorePanel(boolean enabled) {
+        zScorePanel = enabled;
+        if (zScorePanel) {
+            fearGreedPanel = false;
+            updateVisibleZScoreValues();
+        }
+        invalidate();
+    }
+
+    public void setZScoreRecords(List<String> records) {
+        zScoreRecords = new ArrayList<>(records);
+        rebuildZScoreValues();
+        invalidate();
+    }
+
+    private void ensureZScoreValues() {
+        if (timeFrame != null && !timeFrame.equals(zScoreValuesTimeframe)) {
+            rebuildZScoreValues();
+        }
+    }
+
+    private void rebuildZScoreValues() {
+        zScoreValuesTimeframe = timeFrame;
+        zScoreCandleValues.clear();
+        if (!FearGreedAlignment.supports(timeFrame)) {
+            zScoreValues.clear();
+            visibleZScoreValues = new float[0];
+            return;
+        }
+        try {
+            zScoreValues = FearGreedAlignment.latestByPeriod(zScoreRecords, timeFrame, -50f, 50f);
+        } catch (IllegalArgumentException e) {
+            zScoreValues.clear();
+            LogWriter.getInstance(activity).error("Invalid MVRV Z-Score history", e);
+        }
+        updateVisibleZScoreValues();
+    }
+
+    private void updateVisibleZScoreValues() {
+        if (!zScorePanel || stickList == null || !FearGreedAlignment.supports(timeFrame)) {
+            visibleZScoreValues = new float[0];
+            return;
+        }
+        int count = Math.min(maxStickCount, stickList.size());
+        visibleZScoreValues = new float[count];
+        for (int i = 0; i < count; i++) {
+            String date = stickList.get(i).getDate();
+            Float value = zScoreCandleValues.get(date);
+            if (value == null) {
+                Float match = zScoreValues.get(FearGreedAlignment.periodKey(date, timeFrame));
+                value = match == null ? Float.NaN : match;
+                zScoreCandleValues.put(date, value);
+            }
+            visibleZScoreValues[i] = value;
+        }
     }
 
     public void setFearGreedRecords(List<String> records) {
@@ -475,6 +559,8 @@ public class MacdView  extends View {
         }
         if (fearGreedPanel) {
             drawFearGreedPanel(canvas);
+        } else if (zScorePanel) {
+            drawZScorePanel(canvas);
         } else if (Const.Macd.Both.toString().equals(macdType)) {
             drawKdj(canvas);
             drawKdjLines(canvas);
@@ -504,7 +590,7 @@ public class MacdView  extends View {
         }
         this.drawText(canvas);
         drawSignals(canvas);
-        if (!fearGreedPanel && isKdjMode()) {
+        if (!isIndicatorPanel() && isKdjMode()) {
             drawKdjValues(canvas);
         }
         this.drawTouchedLine(canvas);
@@ -555,9 +641,9 @@ public class MacdView  extends View {
         float y100 = fearGreedY(100, top, bottom, inverted);
         float y20 = fearGreedY(20, top, bottom, inverted);
         float y0 = fearGreedY(0, top, bottom, inverted);
-        paint.setColor(Color.parseColor("#1100C07A"));
+        paint.setColor(Const.BAND_GREEN_COLOR);
         canvas.drawRect(0, Math.min(y80, y100), getWidth(), Math.max(y80, y100), paint);
-        paint.setColor(Color.parseColor("#11FF3B3B"));
+        paint.setColor(Const.BAND_RED_COLOR);
         canvas.drawRect(0, Math.min(y20, y0), getWidth(), Math.max(y20, y0), paint);
         paint.setColor(GUIDE_COLOR);
         paint.setStrokeWidth(2);
@@ -608,6 +694,95 @@ public class MacdView  extends View {
 
     private boolean isBothMode() {
         return Const.Macd.Both.toString().equals(macdType);
+    }
+
+    /* 负号和数字之间加一个空格 */
+    private static String formatZScore(float value) {
+        return String.format(Locale.US, "%.2f", value).replace("-", "- ");
+    }
+
+    private static float zScoreY(float value, float top, float bottom, boolean inverted) {
+        return IndicatorAxis.yForValue(value, Z_AXIS_MIN, Z_AXIS_MAX, top, bottom, inverted);
+    }
+
+    /* BTC的MVRV Z-Score：橙线，底部绿带（低估）、顶部红带（过热） */
+    private void drawZScorePanel(Canvas canvas) {
+        canvas.save();
+        canvas.clipRect(0, 0, getWidth(), getHeight());
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(Color.BLACK);
+        canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
+        float top = fearGreedTop();
+        float bottom = fearGreedBottom();
+        if (bottom <= top) {
+            canvas.restore();
+            return;
+        }
+        canvas.clipRect(0, top, getWidth(), bottom);
+        boolean inverted = activity.isPriceAxisInverted();
+        // 上方（Z-Score 7~9，过热）粉红，下方（-0.5~0.1，低估）绿色；颜色与恐慌指数画面一致
+        paint.setColor(Const.BAND_RED_COLOR);
+        canvas.drawRect(0, Math.min(zScoreY(9, top, bottom, inverted), zScoreY(7, top, bottom, inverted)),
+                getWidth(), Math.max(zScoreY(9, top, bottom, inverted),
+                        zScoreY(7, top, bottom, inverted)), paint);
+        paint.setColor(Const.BAND_GREEN_COLOR);
+        canvas.drawRect(0, Math.min(zScoreY(0.1f, top, bottom, inverted),
+                        zScoreY(-0.5f, top, bottom, inverted)),
+                getWidth(), Math.max(zScoreY(0.1f, top, bottom, inverted),
+                        zScoreY(-0.5f, top, bottom, inverted)), paint);
+        paint.setColor(GUIDE_COLOR);
+        paint.setStrokeWidth(2);
+        paint.setTextSize(Const.FONT_SIZE);
+        paint.setTextAlign(Paint.Align.RIGHT);
+        for (int level = 0; level <= 10; level += 2) {
+            float y = zScoreY(level, top, bottom, inverted);
+            paint.setPathEffect(level == 0 ? null : new DashPathEffect(new float[] {10, 8}, 0));
+            canvas.drawLine(0, y, getWidth(), y, paint);
+            paint.setPathEffect(null);
+            drawGuideLabel(canvas, paint, level, y, top, bottom);
+        }
+        paint.setColor(Z_SCORE_COLOR);
+        paint.setStrokeWidth(2 * getResources().getDisplayMetrics().density);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        float previousX = 0;
+        float previousY = 0;
+        boolean previousValid = false;
+        float latest = Float.NaN;
+        for (int i = 0; i < visibleZScoreValues.length; i++) {
+            float value = visibleZScoreValues[i];
+            if (Float.isNaN(value)) {
+                previousValid = false;
+                continue;
+            }
+            if (Float.isNaN(latest)) {
+                latest = value;
+            }
+            float x = stickList.get(i).getLineRect().centerX();
+            float y = zScoreY(value, top, bottom, inverted);
+            if (previousValid) {
+                canvas.drawLine(previousX, previousY, x, y, paint);
+            } else {
+                canvas.drawPoint(x, y, paint);
+            }
+            previousX = x;
+            previousY = y;
+            previousValid = true;
+        }
+        paint.setTextAlign(Paint.Align.LEFT);
+        paint.setFakeBoldText(true);
+        paint.setTextSize(Const.FONT_SIZE_LARGE);
+        float density = getResources().getDisplayMetrics().density;
+        if (Float.isNaN(latest)) {
+            paint.setColor(Color.LTGRAY);
+            paint.setTextAlign(Paint.Align.CENTER);
+            canvas.drawText(zScoreRecords.isEmpty() ? "Z-Score 数据加载中…" : "该时段暂无Z-Score数据",
+                    getWidth() / 2f, (top + bottom) / 2, paint);
+        } else {
+            // 左边与标题的左边缘对齐（x=0），紧贴面板上沿
+            canvas.drawText("MVRV Z-Score  " + formatZScore(latest),
+                    0, top - paint.ascent() + 2 * density, paint);
+        }
+        canvas.restore();
     }
 
     private boolean isKdjMode() {
@@ -715,8 +890,8 @@ public class MacdView  extends View {
             setFearGreedPanel(false);
             return true;
         }
-        // 不管当前是什么周期，进入恐慌指数模式时都切换到日线级别
-        if (!"d".equals(timeFrame)) {
+        // 当前周期恐慌指数支持（日、3日、周、月、年）时保持不变，不支持的周期才切换到日线
+        if (!FearGreedAlignment.supports(timeFrame)) {
             activity.selectCryptoTimeframe("d");
         }
         if (!FearGreedAlignment.supports(timeFrame)) {
@@ -734,6 +909,28 @@ public class MacdView  extends View {
         int[] location = new int[2];
         getLocationOnScreen(location);
         return bounds.contains(event.getRawX() - location[0], event.getRawY() - location[1]);
+    }
+
+    /* 长按恐慌指数仪表：BTC时在Z-Score面板和原来的MACD区域之间切换 */
+    public boolean handleFearGreedGaugeLongPress(MotionEvent event) {
+        if (!Const.Symbol.btc.toString().equals(symbol) || !isFearGreedGaugeHit(event)) {
+            return false;
+        }
+        if (zScorePanel) {
+            // 返回原来的MACD区域，保持当前周期
+            setZScorePanel(false);
+            return true;
+        }
+        // 当前周期Z-Score支持（日、3日、周、月、年）时保持不变，不支持的周期才切换到日线
+        if (!FearGreedAlignment.supports(timeFrame)) {
+            activity.selectCryptoTimeframe("d");
+        }
+        if (!FearGreedAlignment.supports(timeFrame)) {
+            return true;
+        }
+        setZScorePanel(true);
+        activity.requestZScoreData();
+        return true;
     }
 
     private void drawGaugeShape(Canvas canvas, float centerX, float bottom, float width, int value) {
@@ -1047,7 +1244,7 @@ public class MacdView  extends View {
 
     /* 恐慌指数面板显示时，恐慌指数不支持的周期不可选 */
     public boolean isTimeframeEnabled(String timeframe) {
-        return !fearGreedPanel || FearGreedAlignment.supports(timeframe);
+        return !isIndicatorPanel() || FearGreedAlignment.supports(timeframe);
     }
 
     private void drawIntradayControls(Canvas canvas) {
@@ -1418,7 +1615,7 @@ public class MacdView  extends View {
     }
 
     private boolean isDivergenceMode() {
-        return !fearGreedPanel && (Const.Macd.Single.toString().equals(macdType) || isBothMode());
+        return !isIndicatorPanel() && (Const.Macd.Single.toString().equals(macdType) || isBothMode());
     }
 
     /* 编辑模式：拖动背离线端点重画。返回true表示事件已由背离线处理 */
@@ -1514,7 +1711,7 @@ public class MacdView  extends View {
     }
 
     private boolean isMacdLineEditable() {
-        return !fearGreedPanel && (Const.Macd.Single.toString().equals(macdType) || isBothMode())
+        return !isIndicatorPanel() && (Const.Macd.Single.toString().equals(macdType) || isBothMode())
                 && macdList != null && !macdList.isEmpty() && stickList != null
                 && !stickList.isEmpty() && comnInfo != null && maxStickCount > 0
                 && getHeight() > 0 && macdList.get(0).getAbsMaxValue() > 0;
@@ -1703,7 +1900,7 @@ public class MacdView  extends View {
     }
 
     private boolean isKdjEditable() {
-        return !fearGreedPanel && isKdjMode() && stickList != null
+        return !isIndicatorPanel() && isKdjMode() && stickList != null
                 && !stickList.isEmpty() && comnInfo != null && maxStickCount > 0
                 && getHeight() > 0 && kdjBottom() > kdjTop();
     }
@@ -2693,8 +2890,9 @@ public class MacdView  extends View {
 
     /* 单击事件，由Activity转发事件 */
     public void onSingleTapConfirmed(MotionEvent e) {
-        if (fearGreedPanel) {
+        if (isIndicatorPanel()) {
             setFearGreedPanel(false);
+            setZScorePanel(false);
             return;
         }
         // 仅当不是恐慌指数面板时才切换 MACD/KDJ 模式
@@ -2725,7 +2923,19 @@ public class MacdView  extends View {
         if (touchedDate != null) {
             canvas.drawLine(touchPoint.x, 0, touchPoint.x, getHeight(), paint);
         }
-        if (fearGreedPanel) {
+        if (zScorePanel) {
+            float y = touchPoint.y - comnInfo.getStickHeight();
+            if (fearGreedBottom() > fearGreedTop()
+                    && y >= fearGreedTop() && y <= fearGreedBottom()) {
+                float value = IndicatorAxis.valueForY(y, Z_AXIS_MIN, Z_AXIS_MAX, fearGreedTop(),
+                        fearGreedBottom(), activity.isPriceAxisInverted());
+                String text = formatZScore(value);
+                paint.setTextSize(Const.FONT_SIZE_LARGE);
+                paint.setFakeBoldText(true);
+                drawTouchedRightValue(canvas, paint, text, y,
+                        horizontalValueBaseline(paint, text, y, fearGreedTop()));
+            }
+        } else if (fearGreedPanel) {
             float y = touchPoint.y - comnInfo.getStickHeight();
             if (fearGreedBottom() > fearGreedTop()
                     && y >= fearGreedTop() && y <= fearGreedBottom()) {

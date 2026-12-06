@@ -79,8 +79,8 @@ public class FearGreedNavigationTest {
                 singleTapGauge(activity, macd);
                 panelEnabled[0] = macd.isFearGreedPanel();
                 assertNotEquals(previousPanel, panelEnabled[0]);
-                // 进入恐慌指数模式时，不管原来是什么周期，都切换到日线
-                assertEquals("d", activity.getTimeFrame());
+                // 周线等恐慌指数支持的周期保持不变（不再强制切到日线）
+                assertEquals("w", activity.getTimeFrame());
                 assertEquals(null, activity.getIntradayInterval());
                 doubleTapGauge(activity);
                 assertEquals("fng", activity.getSymbol());

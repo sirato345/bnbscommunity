@@ -1215,9 +1215,9 @@ public class StickView extends View {
         float y80 = latest.getYPoint(80);
         float y20 = latest.getYPoint(20);
         float y0 = latest.getYPoint(0);
-        paint.setColor(Color.parseColor("#3300C07A"));
+        paint.setColor(Const.BAND_GREEN_COLOR);
         canvas.drawRect(0, Math.min(y100, y80), width, Math.max(y100, y80), paint);
-        paint.setColor(Color.parseColor("#33FF3B3B"));
+        paint.setColor(Const.BAND_RED_COLOR);
         canvas.drawRect(0, Math.min(y20, y0), width, Math.max(y20, y0), paint);
         paint.setColor(Color.DKGRAY);
         paint.setStrokeWidth(2);
