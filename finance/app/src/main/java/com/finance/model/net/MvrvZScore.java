@@ -15,9 +15,13 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.TimeZone;
 
 /*
  * 比特币MVRV Z-Score = (市值 - 已实现市值) / 市值的历史标准差。
@@ -32,8 +36,11 @@ public final class MvrvZScore {
     private static final String FIRST_URL =
             "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics"
                     + "?assets=btc&metrics=CapMrktCurUSD,CapMVRVCur&frequency=1d&page_size=10000";
-    private static final String CACHE_FILE = "mvrv_zscore.csv";
-    private static final long REFRESH_MS = 6L * 60L * 60L * 1000L;
+    private static final String KLINE_URL =
+            "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=30";
+    // 文件名带版本：旧缓存没有补最近几天的数据，换名后强制重新获取一次
+    private static final String CACHE_FILE = "mvrv_zscore_v2.csv";
+    private static final long REFRESH_MS = 60L * 60L * 1000L;
     private static final int MAX_PAGES = 5;
     private static final double MAX_ABS_Z = 20;
     private static boolean loading;
@@ -85,7 +92,81 @@ public final class MvrvZScore {
         for (int page = 0; page < MAX_PAGES && url != null; page++) {
             url = parsePage(request(url), dates, marketCaps, mvrvs);
         }
+        try {
+            fillRecentDays(dates, marketCaps, mvrvs);
+        } catch (Exception ignored) {
+            // 补最近几天失败时只用Coin Metrics已有的数据
+        }
         return computeRecords(dates, marketCaps, mvrvs);
+    }
+
+    /* Coin Metrics要隔一两天才更新，最近几天用币安日K收盘价（当天为当前价）估算 */
+    private static void fillRecentDays(List<String> dates, List<Double> marketCaps,
+                                       List<Double> mvrvs) throws IOException, JSONException {
+        int last = lastValidIndex(marketCaps, mvrvs);
+        if (last < 0) {
+            return;
+        }
+        SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd", Locale.US);
+        format.setTimeZone(TimeZone.getTimeZone("UTC"));
+        long start;
+        try {
+            start = format.parse(dates.get(last)).getTime();
+        } catch (ParseException e) {
+            return;
+        }
+        JSONArray klines = new JSONArray(request(KLINE_URL + "&startTime=" + start));
+        List<String> priceDates = new ArrayList<>();
+        List<Double> closes = new ArrayList<>();
+        for (int i = 0; i < klines.length(); i++) {
+            JSONArray kline = klines.getJSONArray(i);
+            priceDates.add(format.format(new Date(kline.getLong(0))));
+            closes.add(parseNumber(kline.getString(4)));
+        }
+        extendWithPrices(dates, marketCaps, mvrvs, priceDates, closes);
+    }
+
+    private static int lastValidIndex(List<Double> marketCaps, List<Double> mvrvs) {
+        for (int i = marketCaps.size() - 1; i >= 0; i--) {
+            double marketCap = marketCaps.get(i);
+            double mvrv = mvrvs.get(i);
+            if (marketCap > 0 && mvrv > 0 && !Double.isInfinite(marketCap)
+                    && !Double.isInfinite(mvrv)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /*
+     * 对最后一个有效日期之后的价格日期补数据：市值按收盘价比例推算，已实现市值沿用最后一天
+     * （它变化很慢），MVRV = 市值 / 已实现市值。
+     */
+    static void extendWithPrices(List<String> dates, List<Double> marketCaps, List<Double> mvrvs,
+                                 List<String> priceDates, List<Double> closes) {
+        int last = lastValidIndex(marketCaps, mvrvs);
+        if (last < 0) {
+            return;
+        }
+        String lastDate = dates.get(last);
+        int basePriceIndex = priceDates.indexOf(lastDate);
+        if (basePriceIndex < 0 || !(closes.get(basePriceIndex) > 0)) {
+            return;
+        }
+        double basePrice = closes.get(basePriceIndex);
+        double baseMarketCap = marketCaps.get(last);
+        double realizedCap = baseMarketCap / mvrvs.get(last);
+        for (int i = 0; i < priceDates.size(); i++) {
+            double close = closes.get(i);
+            if (priceDates.get(i).compareTo(lastDate) <= 0 || !(close > 0)
+                    || Double.isInfinite(close)) {
+                continue;
+            }
+            double marketCap = baseMarketCap * close / basePrice;
+            dates.add(priceDates.get(i));
+            marketCaps.add(marketCap);
+            mvrvs.add(marketCap / realizedCap);
+        }
     }
 
     private static String request(String address) throws IOException {
