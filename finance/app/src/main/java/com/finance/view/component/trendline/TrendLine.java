@@ -28,6 +28,7 @@ public class TrendLine {
     public static final int TYPE_FIBONACCI = 4;
     public static final int TYPE_BOX = 5;
     public static final int TYPE_WAVE = 6;
+    public static final int TYPE_VERTICAL = 7;
 
     /* 五浪：第3~23个点，格式 date|price;date|price（第1、2个点在date1/price1、date2/price2） */
     private String extraPoints = "";

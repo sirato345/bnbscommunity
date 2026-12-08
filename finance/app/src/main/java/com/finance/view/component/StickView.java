@@ -412,9 +412,12 @@ public class StickView extends View {
                     selectedLineBlocksDrawing = false;
                     break;
                 }
+                int activeType = editLine != null ? editLine.getType()
+                        : activity.getTrendLineType();
                 if (downPoint != null && editLine == null
-                        && activity.getTrendLineType() == TrendLine.TYPE_HORIZONTAL) {
-                    // 水平线：点击或拖动后松手，画在手指停下的位置
+                        && (activeType == TrendLine.TYPE_HORIZONTAL
+                        || activeType == TrendLine.TYPE_VERTICAL)) {
+                    // 水平线和垂直线支持直接点击创建
                     boolean tap = currentPoint == null;
                     if (tap) {
                         currentPoint = downPoint;
@@ -424,7 +427,8 @@ public class StickView extends View {
                     int length = this.getDistance(downPoint, currentPoint);
                     // 低于一定长度,不画线（编辑时保留原线；水平线只需上下移动）
                     if (length > 120 || (editLine != null
-                            && editLine.getType() == TrendLine.TYPE_HORIZONTAL)) {
+                            && (editLine.getType() == TrendLine.TYPE_HORIZONTAL
+                            || editLine.getType() == TrendLine.TYPE_VERTICAL))) {
                         this.saveTrendLine();
                     }
                 }
@@ -730,6 +734,9 @@ public class StickView extends View {
         if (p1 == null || p2 == null) {
             return Double.MAX_VALUE;
         }
+        if (trendLine.getType() == TrendLine.TYPE_VERTICAL) {
+            return Math.abs(point.x - p1.x);
+        }
         if (trendLine.getType() == TrendLine.TYPE_FIBONACCI) {
             double best = Double.MAX_VALUE;
             for (float level : FIB_LEVELS) {
@@ -905,6 +912,15 @@ public class StickView extends View {
             if (isWaveType(trendLine.getType())) {
                 continue;
             }
+            if (trendLine.getType() == TrendLine.TYPE_VERTICAL && startPoint != null) {
+                int distance = Math.abs(point.x - startPoint.x);
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = trendLine;
+                    bestPoint = 1;
+                }
+                continue;
+            }
             if (trendLine.getType() == TrendLine.TYPE_BOX) {
                 // 箱体四个顶点都可抓取；命中后以对角顶点为固定点
                 String[] dates = {trendLine.getDate1(), trendLine.getDate2()};
@@ -1023,6 +1039,9 @@ public class StickView extends View {
     }
 
     private float[] getLineEnds(float x1, float y1, float x2, float y2, int type) {
+        if (type == TrendLine.TYPE_VERTICAL) {
+            return new float[] {x1, 0, x1, comnInfo.getStickHeight()};
+        }
         if (type == TrendLine.TYPE_HORIZONTAL) {
             return new float[] {0, y1, comnInfo.getScreenWidth(), y1};
         }
@@ -1519,6 +1538,15 @@ public class StickView extends View {
         return textPaint.getTextSize() * 1.08f;
     }
 
+    private float eraserTop(Paint textPaint) {
+        float width = textPaint.getTextSize();
+        float stroke = Math.max(1f, width * 0.05f);
+        float bottom = indicatorBaseline(textPaint) + textPaint.descent() - stroke / 2
+                - 2 * getResources().getDisplayMetrics().density;
+        float height = Math.min(width, textPaint.descent() - textPaint.ascent()) - stroke;
+        return bottom - height;
+    }
+
     private void drawEraser(Canvas canvas, float left, float baseline, Paint textPaint) {
         float width = textPaint.getTextSize();
         float stroke = Math.max(1f, width * 0.05f);
@@ -1557,6 +1585,52 @@ public class StickView extends View {
         canvas.drawPath(outline, paint);
         canvas.drawLine(left + width * 0.29f, top + height * 0.40f,
                 left + width * 0.62f, top + height * 0.68f, paint);
+    }
+
+    private void drawVerticalDateAndLine(Canvas canvas, Paint linePaint, float x, String date) {
+        if (date == null) {
+            return;
+        }
+        String label = DateView.formatDateForDisplay(date,
+                activity.getIntradayInterval() != null);
+        Paint textPaint = new Paint(linePaint);
+        textPaint.setStyle(Paint.Style.FILL);
+        textPaint.setTextSize(Const.FONT_SIZE_LARGE);
+        textPaint.setFakeBoldText(true);
+        textPaint.setTextAlign(Paint.Align.CENTER);
+        Paint sequentialPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        sequentialPaint.setTextSize(Const.FONT_SIZE_LARGE);
+        sequentialPaint.setFakeBoldText(true);
+        String sequentialLabel = "9";
+        StickInfo stick = getRelatedStick(x);
+        if (stick != null) {
+            if (stick.getTdSequentialUp() >= 8) {
+                sequentialLabel = String.valueOf(stick.getTdSequentialUp());
+            }
+            if (stick.getTdSequentialDown() >= 8) {
+                sequentialLabel = String.valueOf(stick.getTdSequentialDown());
+            }
+        }
+        Rect sequentialBounds = new Rect();
+        sequentialPaint.getTextBounds(sequentialLabel, 0, sequentialLabel.length(),
+                sequentialBounds);
+        float sequentialBaseline = -sequentialPaint.ascent();
+        float sequentialInkBottom = sequentialBaseline + sequentialBounds.bottom;
+        Rect dateBounds = new Rect();
+        textPaint.getTextBounds(label, 0, label.length(), dateBounds);
+        float baseline = sequentialInkBottom + 5f - dateBounds.top;
+        float labelInkBottom = baseline + dateBounds.bottom;
+        canvas.drawText(label, x, baseline, textPaint);
+
+        Paint eraserPaint = indicatorPaint();
+        indicatorLayout(eraserPaint);
+        float halfStroke = Math.max(0.5f, linePaint.getStrokeWidth() / 2f);
+        float lineBottom = Math.min(eraserTop(eraserPaint) - 2f - halfStroke,
+                comnInfo.getStickHeight() - halfStroke);
+        float lineTop = labelInkBottom + 5f + halfStroke;
+        if (lineTop < lineBottom) {
+            canvas.drawLine(x, lineTop, x, lineBottom, linePaint);
+        }
     }
 
     public int getIndicatorControlRow(MotionEvent event) {
@@ -1648,6 +1722,13 @@ public class StickView extends View {
         }
         if (trendLine.getType() == TrendLine.TYPE_HORIZONTAL) {
             float price = this.getPrice(currentPoint);
+            price1 = price;
+            price2 = price;
+        } else if (trendLine.getType() == TrendLine.TYPE_VERTICAL) {
+            String date = this.getDate(currentPoint);
+            float price = this.getPrice(currentPoint);
+            date1 = date;
+            date2 = date;
             price1 = price;
             price2 = price;
         }
@@ -1813,6 +1894,9 @@ public class StickView extends View {
                     float y = editLine != null && currentPoint != null ? currentPoint.y : p1.y;
                     points.add(new Point(Math.round(12 * getResources().getDisplayMetrics().density), Math.round(y)));
                     points.add(new Point(getWidth() - Math.round(12 * getResources().getDisplayMetrics().density), Math.round(y)));
+                } else if (selected.getType() == TrendLine.TYPE_VERTICAL) {
+                    int x = editLine != null && currentPoint != null ? currentPoint.x : p1.x;
+                    points.add(new Point(x, Math.round(getHeight() / 2f)));
                 } else {
                     if (channelLine != null && channelMove && currentPoint != null && downPoint != null) {
                         int dx = currentPoint.x - downPoint.x;
@@ -1883,6 +1967,11 @@ public class StickView extends View {
 
     private void drawLineShape(Canvas canvas, Paint paint, float x1, float y1,
                                float x2, float y2, int type, float offsetPx, Float fixedPrice) {
+        if (type == TrendLine.TYPE_VERTICAL) {
+            drawVerticalDateAndLine(canvas, paint, x2,
+                    this.getDate(new Point(Math.round(x2), Math.round(y2))));
+            return;
+        }
         if (type == TrendLine.TYPE_FIBONACCI) {
             this.drawFibonacci(canvas, paint, x1, y1, x2, y2);
             return;
