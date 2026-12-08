@@ -17,7 +17,7 @@ public class Const {
 
     public static final String ERR_FILE = "finance_err_";
 
-    public static final int DB_VERSION = 15;
+    public static final int DB_VERSION = 16;
 
     public static String[] timeFrames = new String[] { "d", "w", "m", "q", "y" };
 
@@ -111,7 +111,7 @@ public class Const {
     }
     // ローソク線タイプ
     public enum Symbol {
-        btc, eth, xrp, dow, sp500, nasdaq, nikkei, usdx, usbond, bmnr, mstr, xauusd, xagusd, fng
+        btc, eth, xrp, bnbs, dow, sp500, nasdaq, nikkei, usdx, usbond, bmnr, mstr, xauusd, xagusd, fng
     }
 
     /* BMNR类股票（与加密货币相关，使用恐慌指数图标和盘外报价） */

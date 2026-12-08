@@ -89,6 +89,8 @@ public class StickView extends View {
             "#0.00", DecimalFormatSymbols.getInstance(Locale.US));
     private final DecimalFormat xrpDigitFormat = new DecimalFormat(
             "#0.0000", DecimalFormatSymbols.getInstance(Locale.US));
+    private final DecimalFormat bnbsDigitFormat = new DecimalFormat(
+            "#0.00000", DecimalFormatSymbols.getInstance(Locale.US));
     // タッチ箇所
     private Point touchPoint;
     // 編集モードの押下ポイント
@@ -2179,7 +2181,8 @@ public class StickView extends View {
     /* 价格显示精度 */
     public String getLimitDigit(float value) {
         String symbol = activity.getSymbol();
-        DecimalFormat format = "xrp".equals(symbol) ? xrpDigitFormat
+        DecimalFormat format = "bnbs".equals(symbol) ? bnbsDigitFormat
+                : "xrp".equals(symbol) ? xrpDigitFormat
                 : "btc".equals(symbol) || "eth".equals(symbol) ? btcDigitFormat : digitFormat;
         return format.format(value).replaceAll("-", "－");
     }

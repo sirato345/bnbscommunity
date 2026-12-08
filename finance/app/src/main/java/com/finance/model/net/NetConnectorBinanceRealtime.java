@@ -40,6 +40,9 @@ public class NetConnectorBinanceRealtime
     protected Result doInBackground(Void... params) {
         HttpURLConnection connection = null;
         try {
+            if ("bnbs".equals(symbol)) {
+                return new Result(BnbsMarketData.currentRecord(interval), null);
+            }
             String request = "https://api.binance.com/api/v3/klines?symbol="
                     + BinanceSymbol.getPair(symbol) + "&interval=" + interval + "&limit=1";
             LogWriter.getWriter().printLog("Binance realtime request: " + request);

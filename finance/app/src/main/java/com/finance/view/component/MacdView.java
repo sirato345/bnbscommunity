@@ -166,6 +166,8 @@ public class MacdView  extends View {
     // XRP价格在1~3美元左右，需要显示4位小数
     private final DecimalFormat xrpPriceFormat = new DecimalFormat(
             "0.0000", DecimalFormatSymbols.getInstance(Locale.US));
+    private final DecimalFormat bnbsPriceFormat = new DecimalFormat(
+            "0.00000", DecimalFormatSymbols.getInstance(Locale.US));
     private final DecimalFormat marketPriceFormat = new DecimalFormat(
             "#.###", DecimalFormatSymbols.getInstance(Locale.US));
     private SignalLight firstIndicatorSignal = SignalLight.RED;
@@ -2451,7 +2453,8 @@ public class MacdView  extends View {
     }
 
     private RectF getCryptoSwitchBounds() {
-        if (!activity.isCryptoSymbol()) {
+        if (!Const.Symbol.btc.toString().equals(symbol)
+                && !Const.Symbol.eth.toString().equals(symbol)) {
             return null;
         }
         float density = getResources().getDisplayMetrics().density;
@@ -2506,12 +2509,9 @@ public class MacdView  extends View {
     }
 
     public void switchCryptoSymbol() {
-        // BTC → ETH → XRP → BTC 循环切换
         if (Const.Symbol.btc.toString().equals(symbol)) {
             activity.selectSymbol(Const.Symbol.eth);
         } else if (Const.Symbol.eth.toString().equals(symbol)) {
-            activity.selectSymbol(Const.Symbol.xrp);
-        } else if (Const.Symbol.xrp.toString().equals(symbol)) {
             activity.selectSymbol(Const.Symbol.btc);
         }
     }
@@ -2671,6 +2671,9 @@ public class MacdView  extends View {
         if (Const.Symbol.xrp.toString().equals(symbol)) {
             return xrpPriceFormat.format(close);
         }
+        if (Const.Symbol.bnbs.toString().equals(symbol)) {
+            return bnbsPriceFormat.format(close);
+        }
         if (Const.Symbol.btc.toString().equals(symbol)
                 || Const.Symbol.eth.toString().equals(symbol)) {
             return cryptoPriceFormat.format(close);
@@ -2692,6 +2695,9 @@ public class MacdView  extends View {
         }
         if (Const.Symbol.xrp.toString().equals(symbol)) {
             return replace(getResources().getString(R.string.symbol_xrp));
+        }
+        if (Const.Symbol.bnbs.toString().equals(symbol)) {
+            return replace(getResources().getString(R.string.symbol_bnbs));
         }
         if (Const.Symbol.dow.toString().equals(symbol)) {
             return replace(getResources().getString(R.string.symbol_dow));
@@ -2769,6 +2775,7 @@ public class MacdView  extends View {
         boolean cryptoMenu = isCryptoMenuSymbol(selectedSymbol);
         Const.Symbol[] symbols = cryptoMenu
                 ? new Const.Symbol[] {Const.Symbol.btc, Const.Symbol.eth, Const.Symbol.xrp,
+                        Const.Symbol.bnbs,
                         Const.Symbol.bmnr, Const.Symbol.mstr, Const.Symbol.fng}
                 : new Const.Symbol[] {Const.Symbol.dow, Const.Symbol.sp500,
                         Const.Symbol.nasdaq, Const.Symbol.usdx, Const.Symbol.usbond,
@@ -2855,6 +2862,8 @@ public class MacdView  extends View {
                 return getResources().getString(R.string.symbol_eth);
             case xrp:
                 return getResources().getString(R.string.symbol_xrp);
+            case bnbs:
+                return getResources().getString(R.string.symbol_bnbs);
             case fng:
                 return getResources().getString(R.string.symbol_fng);
             case dow:
@@ -2885,6 +2894,7 @@ public class MacdView  extends View {
     private boolean isCryptoMenuSymbol(Const.Symbol target) {
         return target == Const.Symbol.btc || target == Const.Symbol.eth
                 || target == Const.Symbol.xrp
+                || target == Const.Symbol.bnbs
                 || Const.isBmnrClassSymbol(target.toString()) || target == Const.Symbol.fng;
     }
 

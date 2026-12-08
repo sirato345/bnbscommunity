@@ -47,6 +47,14 @@ public class NetConnectorBinanceIntraday
     protected Result doInBackground(Void... params) {
         HttpURLConnection connection = null;
         try {
+            if ("bnbs".equals(symbol)) {
+                List<String> records = new ArrayList<>();
+                for (BnbsMarketData.Candle candle :
+                        BnbsMarketData.fetchCandles(interval, PAGE_SIZE, endTime)) {
+                    records.add(candle.intradayRecord());
+                }
+                return new Result(records, null);
+            }
             String pair = BinanceSymbol.getPair(symbol);
             StringBuilder request = new StringBuilder(
                     "https://api.binance.com/api/v3/klines?symbol=")

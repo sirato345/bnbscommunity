@@ -18,6 +18,34 @@ import static org.junit.Assert.assertThrows;
 public class MarketDataParserTest {
 
     @Test
+    public void expandsBnbsCandleRangeToIncludeProviderOpen() throws Exception {
+        String response = "{\"status\":{\"error_code\":\"0\"},\"data\":["
+                + "[\"0.0011\",\"0.0012\",\"0.0012\",\"0.0012\",1,1000],"
+                + "[\"0.0021\",\"0.0020\",\"0.0019\",\"0.0020\",1,2000]]}";
+        List<BnbsMarketData.Candle> candles = BnbsMarketData.parseCandles(response, null);
+
+        assertEquals(new BigDecimal("0.0011"), candles.get(0).open);
+        assertEquals(new BigDecimal("0.0011"), candles.get(0).low);
+        assertEquals(new BigDecimal("0.0012"), candles.get(0).high);
+        assertEquals(new BigDecimal("0.0021"), candles.get(1).open);
+        assertEquals(new BigDecimal("0.0021"), candles.get(1).high);
+        assertEquals(new BigDecimal("0.0019"), candles.get(1).low);
+    }
+
+    @Test
+    public void rejectsInvalidBnbsCandlesAndPagination() {
+        String prefix = "{\"status\":{\"error_code\":\"0\"},\"data\":";
+        assertThrows(IOException.class, () -> BnbsMarketData.parseCandles(prefix
+                + "[[1,2,3,2,1,1000]]}", null));
+        assertThrows(IOException.class, () -> BnbsMarketData.parseCandles(prefix
+                + "[[1,2,1,3,1,1000]]}", null));
+        assertThrows(IOException.class, () -> BnbsMarketData.parseCandles(prefix
+                + "[[1,2,1,1,1,1000],[1,2,1,1,1,1000]]}", null));
+        assertThrows(IOException.class, () -> BnbsMarketData.parseCandles(prefix
+                + "[[1,2,1,1,1,1000]]}", 999L));
+    }
+
+    @Test
     public void parsesBinanceBnbsPriceAndRejectsInvalidPrice()
             throws Exception {
         String response = "{\"data\":{\"price\":\"0.00123456789\"}}";

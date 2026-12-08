@@ -1012,7 +1012,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
     private boolean isCryptoSymbol(String candidateSymbol) {
         return Const.Symbol.btc.toString().equals(candidateSymbol)
                 || Const.Symbol.eth.toString().equals(candidateSymbol)
-                || Const.Symbol.xrp.toString().equals(candidateSymbol);
+                || Const.Symbol.xrp.toString().equals(candidateSymbol)
+                || Const.Symbol.bnbs.toString().equals(candidateSymbol);
     }
 
     private void requestBinanceRealtimeCandle() {

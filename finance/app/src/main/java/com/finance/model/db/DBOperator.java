@@ -108,6 +108,9 @@ public class DBOperator {
         dbWritable.beginTransactionNonExclusive();
 
         for (String tableName : FileOperator.getTableList()) {
+            if (tableName.startsWith("bnbs_")) {
+                continue;
+            }
             if (getRecCount(tableName) == 0) {
                 fileOperator = new FileOperator(tableName);
                 while ((fileRow = fileOperator.getFileRow()) != null) {
@@ -339,6 +342,7 @@ public class DBOperator {
         return Const.Symbol.btc.toString().equals(symbol)
                 || Const.Symbol.eth.toString().equals(symbol)
                 || Const.Symbol.xrp.toString().equals(symbol)
+                || Const.Symbol.bnbs.toString().equals(symbol)
                 || Const.Symbol.fng.toString().equals(symbol);
     }
 

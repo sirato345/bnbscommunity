@@ -195,7 +195,8 @@ public class ChildActivity extends Activity {
     private boolean isCryptoSymbol(String symbol) {
         return Const.Symbol.btc.toString().equals(symbol)
                 || Const.Symbol.eth.toString().equals(symbol)
-                || Const.Symbol.xrp.toString().equals(symbol);
+                || Const.Symbol.xrp.toString().equals(symbol)
+                || Const.Symbol.bnbs.toString().equals(symbol);
     }
 
     public void onClick_Btc(View v) {

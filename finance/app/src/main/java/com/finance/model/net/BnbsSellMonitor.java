@@ -23,7 +23,7 @@ import java.util.List;
 public class BnbsSellMonitor {
     private static final String POOL_URL = "https://api.geckoterminal.com/api/v2/networks/bsc/pools/"
             + "0x74716187c587866ec151990e2f22806a160493f4";
-    private static final String PRICE_URL = "https://web3.binance.com/bapi/defi/v4/public/"
+    static final String PRICE_URL = "https://web3.binance.com/bapi/defi/v4/public/"
             + "wallet-direct/buw/wallet/market/token/dynamic/info?chainId=56&contractAddress="
             + "0xc07ef1c7af6112c34a110809c6c8efb343e63a64";
     private static final long INTERVAL_MS = 15000L;

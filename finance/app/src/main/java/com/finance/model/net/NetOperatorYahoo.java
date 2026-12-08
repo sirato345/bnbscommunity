@@ -45,6 +45,17 @@ public class NetOperatorYahoo extends Observable {
     }
 
     public boolean loadPastData(String symbol) {
+        if ("bnbs".equals(symbol)) {
+            if (!hasNetwork()) {
+                notifyError(symbol, Const.MESSAGE_4, true);
+                return false;
+            }
+            String latestDate = dbOperator.getMaxDBDate(symbol);
+            long startTime = latestDate == null ? 0L
+                    : Math.max(0L, toEpochSeconds(latestDate) - HISTORY_REFETCH_DAYS * SECONDS_PER_DAY);
+            new NetConnectorBnbsHistory(this, startTime * 1000L, true).execute();
+            return true;
+        }
         String symbolCode = getSymbolCode(symbol, true);
         if (symbolCode == null) {
             return false;
@@ -63,6 +74,17 @@ public class NetOperatorYahoo extends Observable {
     }
 
     public void loadIntraDayData(String symbol) {
+        if ("bnbs".equals(symbol)) {
+            if (!hasNetwork()) {
+                notifyError(symbol, Const.MESSAGE_4);
+                return;
+            }
+            String latestDate = dbOperator.getMaxDBDate(symbol);
+            long startTime = latestDate == null ? 0L
+                    : Math.max(0L, toEpochSeconds(latestDate) - SECONDS_PER_DAY);
+            new NetConnectorBnbsHistory(this, startTime * 1000L, false).execute();
+            return;
+        }
         String symbolCode = getSymbolCode(symbol, false);
         if (symbolCode == null) {
             return;
@@ -94,6 +116,7 @@ public class NetOperatorYahoo extends Observable {
             case "btc":
             case "eth":
             case "xrp":
+            case "bnbs":
                 return TimeZone.getTimeZone("UTC");
             case "nikkei":
                 return TimeZone.getTimeZone("Asia/Tokyo");
