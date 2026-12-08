@@ -1462,7 +1462,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
         // レイアウト設定
         chartLayout = new LinearLayout(this);
         chartLayout.setOrientation(LinearLayout.VERTICAL);
-        // 允许MACD区域的放大镜画到上方的K线区域
         chartLayout.setClipChildren(false);
         addContentView(chartLayout, new ViewGroup.LayoutParams(-1, -1));
         float[] weights = getChartAreaWeights();

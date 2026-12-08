@@ -1,7 +1,6 @@
 package com.finance.view.component;
 
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.DashPathEffect;
@@ -106,12 +105,8 @@ public class StickView extends View {
     private int selectedLineId = -1;
     private Point selectionDownPoint;
     private boolean selectionMoved;
-    // 手指移动超过很小的距离后才显示放大镜，轻点时的抖动不显示
-    private boolean dragStarted;
     private boolean selectedLineBlocksDrawing;
     private boolean ignoreGesture;
-    private Bitmap loupeBitmap;
-    private Canvas loupeCanvas;
     // 正在调整宽度的通道线及当前偏移（像素）
     private TrendLine channelLine;
     private float channelOffsetPx;
@@ -293,7 +288,6 @@ public class StickView extends View {
             }
             selectionDownPoint = new Point(point);
             selectionMoved = false;
-            dragStarted = false;
             boolean wavePoint = this.hitWavePoint(point);
             editGrabDx = 0;
             editGrabDy = 0;
@@ -318,11 +312,6 @@ public class StickView extends View {
         }
         if (ignoreGesture || selectionDownPoint == null) {
             return;
-        }
-        if (action == MotionEvent.ACTION_MOVE
-                && getDistance(selectionDownPoint, point)
-                > 4 * getResources().getDisplayMetrics().density) {
-            dragStarted = true;
         }
         if (action == MotionEvent.ACTION_MOVE
                 && getDistance(selectionDownPoint, point) > TAP_SLOP_PX) {
@@ -504,7 +493,6 @@ public class StickView extends View {
                 editLine = null;
                 channelLine = null;
                 downPoint = point;
-                // 按下即显示放大镜，便于对准起点（尤其在图表边缘）
                 currentPoint = waveEditLine != null ? null : this.snap(point);
                 waveHoldAnchor = null;
                 break;
@@ -1054,74 +1042,6 @@ public class StickView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         this.drawContent(canvas);
-        this.drawLoupe(canvas);
-    }
-
-    /* 拖动画线端点时，在手指左侧（放不下则右侧）显示放大镜，便于对准（水平线只有价格，不需要） */
-    private void drawLoupe(Canvas canvas) {
-        if (currentPoint == null || channelLine != null || downPoint == null || !dragStarted
-                || stickList == null || stickList.isEmpty()) {
-            return;
-        }
-        boolean horizontal = !waveGesture && (editLine != null
-                ? editLine.getType() == TrendLine.TYPE_HORIZONTAL
-                : activity.getTrendLineType() == TrendLine.TYPE_HORIZONTAL);
-        if (horizontal) {
-            return;
-        }
-        float density = getResources().getDisplayMetrics().density;
-        float radius = 60 * density;
-        float gap = 24 * density;  // 留出手指的宽度，放大镜不压在手指上
-        float scale = 2.5f;
-        float fx = currentPoint.x;
-        float fy = currentPoint.y;
-
-        // 竖直位置：与手指同高，放大镜始终在手指的左侧或右侧，不盖住手指
-        float cy = Math.max(radius, Math.min(fy, getHeight() - radius));
-
-        // 水平位置：优先左侧，左侧放不下时换到右侧
-        float cx = fx - radius - gap;
-        if (cx - radius < 0) {
-            cx = fx + radius + gap;
-        }
-        // 两侧都放不下（屏幕很窄）时，限制在画面内
-        if (cx + radius > comnInfo.getScreenWidth()) {
-            cx = Math.max(radius, Math.min(cx, comnInfo.getScreenWidth() - radius));
-        }
-        
-        // 先把手指周围的内容画到独立位图，不受K线区域边沿裁剪，再贴进圆形放大镜
-        int size = Math.max(1, Math.round(radius * 2));
-        if (loupeBitmap == null || loupeBitmap.getWidth() != size) {
-            loupeBitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-            loupeCanvas = new Canvas(loupeBitmap);
-        }
-        loupeBitmap.eraseColor(Color.BLACK);
-        loupeCanvas.save();
-        loupeCanvas.translate(radius, radius);
-        loupeCanvas.scale(scale, scale);
-        loupeCanvas.translate(-fx, -fy);
-        this.drawContent(loupeCanvas);
-        loupeCanvas.restore();
-        
-        // 绘制放大镜时，保存主canvas状态并清除裁剪，使放大镜完整显示
-        canvas.save();
-        canvas.clipRect(0, 0, getWidth(), getHeight());  // 恢复默认裁剪范围到整个view
-        Path circle = new Path();
-        circle.addCircle(cx, cy, radius, Path.Direction.CW);
-        canvas.clipPath(circle);
-        canvas.drawBitmap(loupeBitmap, cx - radius, cy - radius, null);
-        canvas.restore();
-        
-        // 绘制圆形边框（外层，不受clipPath影响）
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(3);
-        paint.setColor(Color.DKGRAY);
-        canvas.drawCircle(cx, cy, radius, paint);
-        paint.setStrokeWidth(1);
-        paint.setColor(Color.RED);
-        canvas.drawLine(cx - radius, cy, cx + radius, cy, paint);
-        canvas.drawLine(cx, cy - radius, cx, cy + radius, paint);
     }
 
     private void calculateAverageDirections() {

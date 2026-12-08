@@ -2,7 +2,6 @@ package com.finance.view.component;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.DashPathEffect;
@@ -92,8 +91,6 @@ public class MacdView  extends View {
     private String draggingDivergenceKey;
     private boolean draggingDivergenceStart;
     private Point draggingDivergencePoint;
-    private Bitmap loupeBitmap;
-    private Canvas loupeCanvas;
     private static final String KDJ_LINE_SUFFIX = "@kdj";
     private static final int KDJ_NEAR_LINE_PX = 100;
     private static final int KDJ_MIN_LENGTH_PX = 120;
@@ -499,58 +496,6 @@ public class MacdView  extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         drawContent(canvas);
-        drawLoupe(canvas);
-    }
-
-    /* 拖动背离线端点时，在手指上方显示放大镜（允许画到本视图上方的K线区域） */
-    private void drawLoupe(Canvas canvas) {
-        Point loupePoint = draggingDivergencePoint != null && draggingDivergenceKey != null
-                ? draggingDivergencePoint : getKdjLoupePoint();
-        if (loupePoint == null) {
-            return;
-        }
-        float density = getResources().getDisplayMetrics().density;
-        float radius = 60 * density;
-        float gap = 40 * density;
-        float scale = 2.5f;
-        float fx = loupePoint.x;
-        float fy = loupePoint.y;
-        float cx = Math.max(radius, Math.min(fx, getWidth() - radius));
-        float cy = fy - radius - gap;
-        int size = Math.max(1, Math.round(radius * 2));
-        if (loupeBitmap == null || loupeBitmap.getWidth() != size) {
-            loupeBitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-            loupeCanvas = new Canvas(loupeBitmap);
-        }
-        loupeBitmap.eraseColor(Color.BLACK);
-        loupeCanvas.save();
-        loupeCanvas.translate(radius, radius);
-        loupeCanvas.scale(scale, scale);
-        loupeCanvas.translate(-fx, -fy);
-        drawContent(loupeCanvas);
-        loupeCanvas.restore();
-        canvas.save();
-        Path circle = new Path();
-        circle.addCircle(cx, cy, radius, Path.Direction.CW);
-        canvas.clipPath(circle);
-        canvas.drawBitmap(loupeBitmap, cx - radius, cy - radius, null);
-        canvas.restore();
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(3);
-        paint.setColor(Color.DKGRAY);
-        canvas.drawCircle(cx, cy, radius, paint);
-        paint.setStrokeWidth(1);
-        paint.setColor(Color.RED);
-        canvas.drawLine(cx - radius, cy, cx + radius, cy, paint);
-        canvas.drawLine(cx, cy - radius, cx, cy + radius, paint);
-    }
-
-    private void invalidateWithLoupe() {
-        invalidate();
-        if (getParent() instanceof View) {
-            ((View) getParent()).invalidate();
-        }
     }
 
     private void drawContent(Canvas canvas) {
@@ -1658,7 +1603,7 @@ public class MacdView  extends View {
                 return false;
             }
             draggingDivergencePoint = new Point((int) x, (int) y);
-            invalidateWithLoupe();
+            invalidate();
             return true;
         }
         if (draggingDivergenceKey == null) {
@@ -1672,7 +1617,7 @@ public class MacdView  extends View {
             draggingDivergenceKey = null;
             draggingDivergencePoint = null;
         }
-        invalidateWithLoupe();
+        invalidate();
         return true;
     }
 
@@ -2101,7 +2046,7 @@ public class MacdView  extends View {
             kdjEditLine = findKdjEditLine(x, y);
             kdjDownPoint = new Point((int) x, (int) y);
             kdjCurrentPoint = null;
-            invalidateWithLoupe();
+            invalidate();
             return true;
         }
         if (!kdjTouchActive) {
@@ -2127,7 +2072,7 @@ public class MacdView  extends View {
             kdjDownPoint = null;
             kdjCurrentPoint = null;
         }
-        invalidateWithLoupe();
+        invalidate();
         return true;
     }
 
@@ -2249,10 +2194,6 @@ public class MacdView  extends View {
         activity.deleteTrendLine(hit.getId());
         invalidate();
         return true;
-    }
-
-    private Point getKdjLoupePoint() {
-        return kdjTouchActive && kdjCurrentPoint != null ? kdjCurrentPoint : null;
     }
 
     private void drawKdjLines(Canvas canvas) {
