@@ -5,6 +5,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 
@@ -14,6 +16,35 @@ import static org.junit.Assert.assertThrows;
 
 @RunWith(AndroidJUnit4.class)
 public class MarketDataParserTest {
+
+    @Test
+    public void parsesBinanceBnbsPriceAndRejectsInvalidPrice()
+            throws Exception {
+        String response = "{\"data\":{\"price\":\"0.00123456789\"}}";
+        assertEquals(new BigDecimal("0.00123456789"), BnbsSellMonitor.parseCurrentPrice(response));
+        assertThrows(IOException.class, () -> BnbsSellMonitor.parseCurrentPrice(
+                response.replace("0.00123456789", "0")));
+        assertThrows(IOException.class, () -> BnbsSellMonitor.parseCurrentPrice(
+                response.replace("0.00123456789", "1e1000")));
+        assertThrows(NumberFormatException.class, () -> BnbsSellMonitor.parseCurrentPrice(
+                response.replace("0.00123456789", "not-a-price")));
+    }
+
+    @Test
+    public void parsesTradeSenderAndKeepsTradesWithoutSender() throws Exception {
+        String trade = "{\"id\":\"one\",\"attributes\":{\"from_token_address\":\"0xtoken\","
+                + "\"from_token_amount\":\"10000.25\",\"tx_hash\":\"0xhash\","
+                + "\"tx_from_address\":\"0x665bf685b7271f7ede7552a3441f2cf6968d04da\"}}";
+        BnbsSellTracker.Trade withSender = BnbsSellMonitor.parseTrades(
+                "{\"data\":[" + trade + "]}").get(0);
+        assertEquals("0x665bf685b7271f7ede7552a3441f2cf6968d04da", withSender.transactionSender);
+        assertEquals(new BigDecimal("10000.25"), withSender.amount);
+        BnbsSellTracker.Trade missing = BnbsSellMonitor.parseTrades(
+                "{\"data\":[" + trade.replace(
+                        ",\"tx_from_address\":\"0x665bf685b7271f7ede7552a3441f2cf6968d04da\"",
+                        "") + "]}").get(0);
+        assertNull(missing.transactionSender);
+    }
 
     @Test
     public void parsesYahooCandlesUsingExchangeTimezoneAndSkipsMissingPrices()

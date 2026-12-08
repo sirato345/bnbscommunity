@@ -61,4 +61,13 @@
     <string name="fullday_error">OTC unavailable</string>
     <string name="fullday_rate_limited">OTC rate limited</string>
     <string name="icon_label">BNBs Finance</string>
+    <string name="bnbs_sell_channel">BNBs 大额卖出</string>
+    <string name="bnbs_sell_message">%2$s BNBs 现价 %3$s 地址 %1$s</string>
+    <string name="bnbs_sender_unavailable">未知</string>
+    <string name="bnbs_price_unavailable">暂不可用</string>
+    <string name="bnbs_sell_error">BNBs 卖出监控连接失败，正在重试</string>
+    <string name="bnbs_notifications_disabled">通知未开启；请在系统设置中开启通知</string>
+    <string name="bnbs_monitor_channel">BNBs 后台监控</string>
+    <string name="bnbs_monitor_running">正在监控 BNBs/WBNB 大额卖出</string>
+    <string name="bnbs_monitor_stop">停止监控</string>
 </resources>

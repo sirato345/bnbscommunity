@@ -1,15 +1,19 @@
 package com.finance.view;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Point;
 import android.graphics.RectF;
 import android.os.Bundle;
+import android.os.Build;
 import android.view.GestureDetector;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.FragmentActivity;
+import androidx.core.content.ContextCompat;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -33,6 +37,7 @@ import com.finance.controller.Controller;
 import com.finance.model.net.NetOperatorYahoo;
 import com.finance.model.net.NetConnectorBinanceIntraday;
 import com.finance.model.net.NetConnectorBinanceRealtime;
+import com.finance.service.BnbsSellService;
 import com.finance.model.net.YahooIndexQuote;
 import com.finance.view.component.DateView;
 import com.finance.view.component.MacdView;
@@ -73,6 +78,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
     private static final int MAX_STICK_WIDTH = 60;
     private static final long ZOOM_REFRESH_INTERVAL_MS = 32L;
     private static final String TREND_SNAP_PREF = "trend_snap_enabled";
+    private static final String BNBS_NOTIFICATION_REQUESTED = "bnbs_notification_requested";
 
     // 画面サイズ共通情報
     ComnInfo comnInfo;
@@ -349,6 +355,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
     @Override
     protected void onStart() {
         super.onStart();
+        ContextCompat.startForegroundService(this, new Intent(this, BnbsSellService.class));
     }
 
     @Override
@@ -356,6 +363,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
     protected void onResume() {
         super.onResume();
         activityResumed = true;
+        requestBnbsNotificationPermission();
         handler.removeCallbacks(binanceRefreshRunnable);
         handler.removeCallbacks(fearGreedRefreshRunnable);
         handler.removeCallbacks(indexRefreshRunnable);
@@ -386,6 +394,28 @@ public class ChartActivity extends FragmentActivity implements Observer,
         indexRequestId++;
         indexQuoteLoading = false;
         super.onPause();
+    }
+
+    private void requestBnbsNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+                && !getPreferences(MODE_PRIVATE).getBoolean(BNBS_NOTIFICATION_REQUESTED, false)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean(BNBS_NOTIFICATION_REQUESTED, true).apply();
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1001);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
+                                           @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 1001) {
+            if (grantResults.length == 0 || grantResults[0] != PackageManager.PERMISSION_GRANTED) {
+                android.widget.Toast.makeText(this, R.string.bnbs_notifications_disabled,
+                        android.widget.Toast.LENGTH_LONG).show();
+            }
+        }
     }
 
     private void requestMarketData() {
