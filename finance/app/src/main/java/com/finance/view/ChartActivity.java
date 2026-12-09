@@ -297,9 +297,9 @@ public class ChartActivity extends FragmentActivity implements Observer,
         }
     }
 
-    /* 实际是否隐藏画线和均线：画线编辑模式下始终显示，便于编辑 */
+    /* 画线与均线的显示状态只由写轮眼开关控制 */
     public boolean isOverlayHidden() {
-        return hideOverlays && !isEidtMode;
+        return hideOverlays;
     }
 
     /* 眼睛图标的状态 */
@@ -2019,6 +2019,13 @@ public class ChartActivity extends FragmentActivity implements Observer,
             int y = (int) event.getY();
             // 編集モード
             if(isEidtMode) {
+                if (isOverlayHidden()) {
+                    if (event.getActionMasked() == MotionEvent.ACTION_UP
+                            || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                        priceLimitTouchGesture = false;
+                    }
+                    return true;
+                }
                 if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
                     priceLimitTouchGesture = isCryptoSymbol() && stickView.isPriceLimitHit(event);
                 }
