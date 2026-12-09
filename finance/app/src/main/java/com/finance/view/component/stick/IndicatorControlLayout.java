@@ -4,23 +4,43 @@ public final class IndicatorControlLayout {
     private final float[] starts;
     private final float[] ends;
     private final float scale;
-    private final float gap;
+    private final float[] gaps;
 
     public IndicatorControlLayout(float[] widths, float gap, float availableWidth) {
+        this(widths, createGaps(widths.length, gap), availableWidth);
+    }
+
+    public IndicatorControlLayout(float[] widths, float[] gaps, float availableWidth) {
+        if (gaps.length != Math.max(0, widths.length - 1)) {
+            throw new IllegalArgumentException("There must be one gap between each pair of controls");
+        }
         starts = new float[widths.length];
         ends = new float[widths.length];
-        float total = Math.max(0, widths.length - 1) * gap;
+        this.gaps = gaps.clone();
+        float total = 0;
         for (float width : widths) {
             total += width;
         }
+        for (float gap : gaps) {
+            total += gap;
+        }
         scale = total > 0 ? Math.min(1f, Math.max(0f, availableWidth) / total) : 1f;
-        this.gap = gap * scale;
         float x = 0;
         for (int i = 0; i < widths.length; i++) {
             starts[i] = x;
             ends[i] = x + widths[i] * scale;
-            x = ends[i] + gap * scale;
+            if (i < gaps.length) {
+                x = ends[i] + gaps[i] * scale;
+            }
         }
+    }
+
+    private static float[] createGaps(int widthCount, float gap) {
+        float[] gaps = new float[Math.max(0, widthCount - 1)];
+        for (int i = 0; i < gaps.length; i++) {
+            gaps[i] = gap;
+        }
+        return gaps;
     }
 
     public float getScale() {
@@ -44,9 +64,13 @@ public final class IndicatorControlLayout {
 
     /* 只在文字本身及左右tolerance范围内命中（tolerance不超过间隔的一半，相邻控件不会重叠） */
     public int hitTest(float x, float tolerance) {
-        float margin = Math.max(0f, Math.min(tolerance, gap / 2));
+        float safeTolerance = Math.max(0f, tolerance);
         for (int i = 0; i < starts.length; i++) {
-            if (x >= starts[i] - margin && x <= ends[i] + margin) {
+            float leftMargin = i == 0 ? 0
+                    : Math.min(safeTolerance, gaps[i - 1] * scale / 2);
+            float rightMargin = i == ends.length - 1 ? 0
+                    : Math.min(safeTolerance, gaps[i] * scale / 2);
+            if (x >= starts[i] - leftMargin && x <= ends[i] + rightMargin) {
                 return i;
             }
         }

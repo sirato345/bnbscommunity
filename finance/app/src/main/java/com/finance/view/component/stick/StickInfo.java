@@ -26,10 +26,12 @@ public class StickInfo {
     private float close;
     // ローソク足の表示順序の番号（左から計算）
     private int index;
-    // TD序列
+    // TD Sequential Setup count
     private int tdSequentialUp;
-    // TD序列
+    // TD Sequential Setup count
     private int tdSequentialDown;
+    private int tdCountdownUp;
+    private int tdCountdownDown;
     // チャートに表示可能な最大値
     private float maxValue;
     // チャートに表示可能な再小値
@@ -236,4 +238,21 @@ public class StickInfo {
     public void setTdSequentialDown(int tdSequentialDown) {
         this.tdSequentialDown = tdSequentialDown;
     }
+
+    public int getTdCountdownUp() {
+        return tdCountdownUp;
+    }
+
+    public void setTdCountdownUp(int tdCountdownUp) {
+        this.tdCountdownUp = tdCountdownUp;
+    }
+
+    public int getTdCountdownDown() {
+        return tdCountdownDown;
+    }
+
+    public void setTdCountdownDown(int tdCountdownDown) {
+        this.tdCountdownDown = tdCountdownDown;
+    }
+
 }

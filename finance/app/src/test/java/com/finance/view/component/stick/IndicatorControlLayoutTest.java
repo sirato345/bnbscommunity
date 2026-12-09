@@ -58,4 +58,14 @@ public class IndicatorControlLayoutTest {
         assertEquals(6, layout.hitTest(125));
         assertEquals(-1, layout.hitTest(126));
     }
+
+    @Test
+    public void supportsCustomGapBetweenEyeAndFirstIndicator() {
+        IndicatorControlLayout layout = new IndicatorControlLayout(
+                new float[] {20, 20, 20}, new float[] {4, 10}, 100);
+        assertEquals(24, layout.getStart(1), 0f);
+        assertEquals(54, layout.getStart(2), 0f);
+        assertEquals(0, layout.hitTest(21));
+        assertEquals(1, layout.hitTest(23));
+    }
 }

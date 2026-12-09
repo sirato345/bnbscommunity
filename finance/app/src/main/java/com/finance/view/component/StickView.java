@@ -127,6 +127,9 @@ public class StickView extends View {
     private static final float FNG_AXIS_MAX = 100f;
     private static final float FNG_AXIS_MIN = 0f;
     private List<TrendLine> trendLines = new ArrayList<>();
+    private List<StickInfo> tdHistorySource;
+    private Map<String, int[]> tdCountsByDate = Collections.emptyMap();
+    private boolean tdSequentialEnabled;
 
     public StickView(Context context) {
         super(context);
@@ -137,10 +140,12 @@ public class StickView extends View {
     }
 
     /* ローソク足のデータを設定し、自動計算させる */
-    public void setData(ComnInfo comnInfo, List<StickInfo> stickList, List<TrendLine> trendLines) {
+    public void setData(ComnInfo comnInfo, List<StickInfo> stickList,
+                        List<TrendLine> trendLines, List<StickInfo> tdHistory) {
         this.comnInfo = comnInfo;
         this.stickList = stickList;
         this.trendLines = trendLines;
+        this.tdSequentialEnabled = tdHistory != null;
         if (selectedLineId != -1 && getSelectedLine() == null) {
             selectedLineId = -1;
         }
@@ -162,7 +167,7 @@ public class StickView extends View {
             closes[i] = this.stickList.get(i).getClose();
         }
         this.bollingerBands = BollingerBandsCalculator.calculate(closes);
-        this.calTDtdSequential();
+        this.calTDtdSequential(tdHistory);
     }
 
     private void calculateSar(List<StickInfo> sticks) {
@@ -268,15 +273,42 @@ public class StickView extends View {
     }
 
     /* TD序列 */
-    private void calTDtdSequential() {
-        float[] closes = new float[stickList.size()];
-        for (int i = 0; i < closes.length; i++) {
-            closes[i] = stickList.get(i).getClose();
+    private void calTDtdSequential(List<StickInfo> history) {
+        if (history == null || history.isEmpty()) {
+            tdHistorySource = null;
+            tdCountsByDate = Collections.emptyMap();
+        } else if (tdHistorySource != history) {
+            float[] closes = new float[history.size()];
+            float[] highs = new float[history.size()];
+            float[] lows = new float[history.size()];
+            for (int i = 0; i < history.size(); i++) {
+                StickInfo stick = history.get(i);
+                closes[i] = stick.getClose();
+                highs[i] = stick.getHigh();
+                lows[i] = stick.getLow();
+            }
+            TdSequentialCalculator.Result result = TdSequentialCalculator.calculate(
+                    closes, highs, lows, history.size());
+            Map<String, int[]> countsByDate = new HashMap<>();
+            for (int i = 0; i < history.size(); i++) {
+                String date = history.get(i).getDate();
+                if (date != null) {
+                    countsByDate.put(date, new int[] {
+                            result.setupCounts[i], result.countdownCounts[i]});
+                }
+            }
+            tdHistorySource = history;
+            tdCountsByDate = countsByDate;
         }
-        int[] signals = TdSequentialCalculator.calculate(closes, maxStickCount);
-        for (int i = 0; i < signals.length; i++) {
-            stickList.get(i).setTdSequentialUp(Math.max(0, signals[i]));
-            stickList.get(i).setTdSequentialDown(Math.max(0, -signals[i]));
+
+        for (StickInfo stick : stickList) {
+            int[] counts = stick.getDate() == null ? null : tdCountsByDate.get(stick.getDate());
+            int setupCount = counts == null ? 0 : counts[0];
+            int countdownCount = counts == null ? 0 : counts[1];
+            stick.setTdSequentialUp(Math.max(0, setupCount));
+            stick.setTdSequentialDown(Math.max(0, -setupCount));
+            stick.setTdCountdownUp(Math.max(0, countdownCount));
+            stick.setTdCountdownDown(Math.max(0, -countdownCount));
         }
     }
 
@@ -1147,7 +1179,7 @@ public class StickView extends View {
         if (showOverlays) {
             this.drawTrandLine(canvas);
         }
-        if (!activity.isFearGreedSymbol()) {
+        if (showOverlays && tdSequentialEnabled && !activity.isFearGreedSymbol()) {
             this.drawTDtdSequential(canvas);
         }
         this.drawIndicatorControls(canvas);
@@ -1413,8 +1445,13 @@ public class StickView extends View {
             widths[i + 1] = paint.measureText(INDICATOR_LABELS[i]);
         }
         widths[ERASER_POSITION] = paint.getTextSize();
-        IndicatorControlLayout layout = new IndicatorControlLayout(widths,
-                8 * getResources().getDisplayMetrics().density,
+        float density = getResources().getDisplayMetrics().density;
+        float[] gaps = new float[widths.length - 1];
+        for (int i = 0; i < gaps.length; i++) {
+            gaps[i] = 8 * density;
+        }
+        gaps[EYE_POSITION] = 4 * density;
+        IndicatorControlLayout layout = new IndicatorControlLayout(widths, gaps,
                 getWidth() - indicatorLeftPadding());
         paint.setTextSize(paint.getTextSize() * layout.getScale());
         return layout;
@@ -1533,9 +1570,9 @@ public class StickView extends View {
         return centerY + (float) Math.sin(Math.toRadians(degrees)) * distance;
     }
 
-    /* 写轮眼图标比文字放大1.08倍 */
+    /* 写轮眼图标在原有尺寸上放大5% */
     private float eyeIconSize(Paint textPaint) {
-        return textPaint.getTextSize() * 1.08f;
+        return textPaint.getTextSize() * 1.08f * 1.05f;
     }
 
     private float eraserTop(Paint textPaint) {
@@ -2073,36 +2110,91 @@ public class StickView extends View {
         paint.setTextAlign(previousAlign);
     }
 
-    /* TD序列の数字を描く */
+    /* TD Sequential Setup and Countdown counts */
     private void drawTDtdSequential(Canvas canvas) {
-        // 描画オブジェクト
-        Paint paint = new Paint();
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setStyle(Paint.Style.FILL);
         paint.setTextSize(Const.FONT_SIZE_LARGE);
-        paint.setStrokeWidth(2);
         paint.setTextAlign(Paint.Align.CENTER);
-        // 文字粗体
         paint.setFakeBoldText(true);
+        Paint.FontMetrics metrics = paint.getFontMetrics();
+        float textHeight = metrics.descent - metrics.ascent;
+        float margin = 3 * getResources().getDisplayMetrics().density;
+        float stackGap = 2 * getResources().getDisplayMetrics().density;
+        List<RectF> countdownBounds = new ArrayList<>();
         for (int i = 0; i < maxStickCount; i++) {
             StickInfo stickInfo = stickList.get(i);
-            if (stickInfo.getTdSequentialUp() == 0 && stickInfo.getTdSequentialDown() == 0) {
+            int setupUp = stickInfo.getTdSequentialUp();
+            int setupDown = stickInfo.getTdSequentialDown();
+            int countdownUp = stickInfo.getTdCountdownUp();
+            int countdownDown = stickInfo.getTdCountdownDown();
+            if (setupUp == 0 && setupDown == 0
+                    && countdownUp == 0 && countdownDown == 0) {
                 continue;
             }
-            // 文字坐标
-            int x = stickInfo.getStickRect().centerX();
-            if (stickInfo.getTdSequentialUp() >= 8) {
-                // LIME
+            float x = stickInfo.getStickRect().centerX();
+            float highY = stickInfo.getYPoint(stickInfo.getHigh());
+            float lowY = stickInfo.getYPoint(stickInfo.getLow());
+            float topY = Math.min(highY, lowY);
+            float bottomY = Math.max(highY, lowY);
+            if (setupUp == 9) {
                 paint.setColor(Color.parseColor("#00FF00"));
-                // 最新価格設定
-                canvas.drawText(String.valueOf(stickInfo.getTdSequentialUp()), x, -paint.ascent(), paint);
+                canvas.drawText(String.valueOf(setupUp), x,
+                        topY - margin - metrics.descent, paint);
             }
-            if (stickInfo.getTdSequentialDown() >= 8) {
-                // PINK
+            if (setupDown == 9) {
                 paint.setColor(Color.parseColor("#FFB6C1"));
-                // 最新価格設定
-                canvas.drawText(String.valueOf(stickInfo.getTdSequentialDown()), x, -paint.ascent(), paint);
+                canvas.drawText(String.valueOf(setupDown), x,
+                        bottomY + margin - metrics.ascent, paint);
+            }
+
+            if (countdownUp > 0) {
+                paint.setColor(Color.rgb(255, 167, 38));
+                float baseline = topY - margin - metrics.descent;
+                if (setupUp == 9) {
+                    baseline -= textHeight + stackGap;
+                }
+                drawCountdownLabel(canvas, paint, String.valueOf(countdownUp), x,
+                        baseline, textHeight + stackGap, true, countdownBounds);
+            }
+            if (countdownDown > 0) {
+                paint.setColor(Color.rgb(79, 195, 247));
+                float baseline = bottomY + margin - metrics.ascent;
+                if (setupDown == 9) {
+                    baseline += textHeight + stackGap;
+                }
+                drawCountdownLabel(canvas, paint, String.valueOf(countdownDown), x,
+                        baseline, textHeight + stackGap, false, countdownBounds);
             }
         }
+    }
+
+    private void drawCountdownLabel(Canvas canvas, Paint paint, String text, float x,
+                                    float baseline, float step, boolean moveUp,
+                                    List<RectF> occupiedBounds) {
+        Rect textBounds = new Rect();
+        paint.getTextBounds(text, 0, text.length(), textBounds);
+        float textOffset = paint.measureText(text) / 2;
+        RectF labelBounds = new RectF(
+                x + textBounds.left - textOffset, baseline + textBounds.top,
+                x + textBounds.right - textOffset, baseline + textBounds.bottom);
+        while (intersectsAny(labelBounds, occupiedBounds)) {
+            float offset = moveUp ? -step : step;
+            labelBounds.offset(0, offset);
+            baseline += offset;
+        }
+        canvas.drawText(text, x, baseline, paint);
+        occupiedBounds.add(labelBounds);
+    }
+
+    private boolean intersectsAny(RectF bounds, List<RectF> otherBounds) {
+        for (RectF other : otherBounds) {
+            if (bounds.left < other.right && bounds.right > other.left
+                    && bounds.top < other.bottom && bounds.bottom > other.top) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /* 日期对应的X坐标：画面内取K线中心；画面外按K线间距或时间比例外推 */

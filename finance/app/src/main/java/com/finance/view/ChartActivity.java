@@ -651,12 +651,17 @@ public class ChartActivity extends FragmentActivity implements Observer,
         if (isFearGreedSymbol()) {
             fearGreedSarHistory = getFearGreedSarHistory(timeFrame);
         }
-        stickView.setData(comnInfo, stickList, trendLines);
+        String displayedTimeFrame = intradayInterval == null ? timeFrame : intradayInterval;
+        List<StickInfo> indicatorHistory = getIndicatorHistory(displayedTimeFrame);
+        boolean showTdSequential = intradayInterval == null && !isFearGreedSymbol()
+                && (Const.TimeFrame.d.toString().equals(displayedTimeFrame)
+                || Const.TimeFrame.d3.toString().equals(displayedTimeFrame));
+        stickView.setData(comnInfo, stickList, trendLines,
+                showTdSequential ? indicatorHistory : null);
         if (fearGreedSarHistory != null) {
             stickView.setSarHistory(fearGreedSarHistory);
         }
-        String displayedTimeFrame = intradayInterval == null ? timeFrame : intradayInterval;
-        macdView.setData(comnInfo, stickList, getIndicatorHistory(displayedTimeFrame),
+        macdView.setData(comnInfo, stickList, indicatorHistory,
                 symbol, displayedTimeFrame, macd, kLine);
         macdView.setKdjLines(loadTrendLines(getTrendLineTimeFrame() + "@kdj"));
         macdView.setMacdLines(loadTrendLines(getTrendLineTimeFrame() + "@macd"));
