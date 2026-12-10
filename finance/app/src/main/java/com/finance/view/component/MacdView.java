@@ -1707,7 +1707,7 @@ public class MacdView  extends View {
     }
 
     /* 编辑模式：在MACD区域画水平线并可上下拖动。返回true表示事件已处理 */
-    public boolean handleMacdLineEdit(int action, Point point) {
+    public boolean handleMacdLineEdit(int action, Point point, boolean candleLineSelected) {
         if (!isMacdLineEditable()) {
             return false;
         }
@@ -1718,7 +1718,8 @@ public class MacdView  extends View {
                 return false;
             }
             macdEditLine = findMacdHorizontalLine(y);
-            if (macdEditLine == null && activity.getTrendLineType() != TrendLine.TYPE_HORIZONTAL) {
+            if (macdEditLine == null && (candleLineSelected
+                    || activity.getTrendLineType() != TrendLine.TYPE_HORIZONTAL)) {
                 return false;
             }
             macdTouchActive = true;
@@ -2036,7 +2037,7 @@ public class MacdView  extends View {
     }
 
     /* 编辑模式：在KDJ区域画水平线、射线、线段，并可拖动端点。返回true表示事件已处理 */
-    public boolean handleKdjLineEdit(int action, Point point) {
+    public boolean handleKdjLineEdit(int action, Point point, boolean candleLineSelected) {
         if (!isKdjEditable()) {
             return false;
         }
@@ -2048,6 +2049,10 @@ public class MacdView  extends View {
                 return false;
             }
             kdjEditLine = findKdjEditLine(x, y);
+            if (kdjEditLine == null && candleLineSelected) {
+                kdjTouchActive = false;
+                return false;
+            }
             kdjDownPoint = new Point((int) x, (int) y);
             kdjGestureStart = new Point(kdjDownPoint);
             kdjGrabDx = 0;

@@ -497,6 +497,10 @@ public class StickView extends View {
         }
     }
 
+    public boolean hasSelectedLine() {
+        return getSelectedLine() != null;
+    }
+
     public void clearLineSelection() {
         selectedLineId = -1;
         cancelDrawingGesture();

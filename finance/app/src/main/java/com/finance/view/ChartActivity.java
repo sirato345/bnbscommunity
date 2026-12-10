@@ -2057,13 +2057,15 @@ public class ChartActivity extends FragmentActivity implements Observer,
                 // 单手指操作
                 if (event.getPointerCount() == 1) {
                     Point point = this.ajustPoint(event);
-                    if (macdView.handleKdjLineEdit(event.getAction(), point)) {
+                    if (macdView.handleKdjLineEdit(event.getAction(), point,
+                            stickView.hasSelectedLine())) {
                         if (event.getAction() == MotionEvent.ACTION_UP) {
                             this.showUI();
                         }
                     } else if (macdView.handleDivergenceEdit(event.getAction(), point)) {
                         // 背离线已处理
-                    } else if (macdView.handleMacdLineEdit(event.getAction(), point)) {
+                    } else if (macdView.handleMacdLineEdit(event.getAction(), point,
+                            stickView.hasSelectedLine())) {
                         if (event.getAction() == MotionEvent.ACTION_UP) {
                             this.showUI();
                         }
