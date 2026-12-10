@@ -427,6 +427,17 @@ public class StickView extends View {
                 this.currentPoint = this.snap(editLine != null ? this.grabbed(point) : point);
                 break;
             case MotionEvent.ACTION_UP:
+                if (channelLine != null && channelLine.getType() == TrendLine.TYPE_RAY) {
+                    currentPoint = point;
+                } else if (editLine != null && editLine.getType() == TrendLine.TYPE_RAY) {
+                    Point fixed = editLine.getEidtPoint() == 1
+                            ? this.getVirtualPoint(editLine.getDate2(), editLine.getPrice2())
+                            : this.getVirtualPoint(editLine.getDate1(), editLine.getPrice1());
+                    if (fixed != null) {
+                        downPoint = fixed;
+                        currentPoint = this.snap(this.grabbed(point));
+                    }
+                }
                 if (channelLine != null) {
                     if (currentPoint != null) {
                         if (channelMove) {
@@ -457,8 +468,9 @@ public class StickView extends View {
                     this.saveTrendLine();
                 } else if (downPoint != null && currentPoint != null) {
                     int length = this.getDistance(downPoint, currentPoint);
-                    // 低于一定长度,不画线（编辑时保留原线；水平线只需上下移动）
-                    if (length > 120 || (editLine != null
+                    if ((editLine != null && LineSelectionGesture.canSaveEditedLength(
+                            activeType == TrendLine.TYPE_RAY, length, 120))
+                            || (editLine == null && length > 120) || (editLine != null
                             && (editLine.getType() == TrendLine.TYPE_HORIZONTAL
                             || editLine.getType() == TrendLine.TYPE_VERTICAL))) {
                         this.saveTrendLine();
@@ -870,7 +882,8 @@ public class StickView extends View {
         }
         int dx = currentPoint.x - downPoint.x;
         int dy = currentPoint.y - downPoint.y;
-        if (this.getDistance(downPoint, currentPoint) < TAP_SLOP_PX) {
+        if (!LineSelectionGesture.canSaveTranslation(channelLine.getType() == TrendLine.TYPE_RAY,
+                this.getDistance(downPoint, currentPoint), TAP_SLOP_PX)) {
             return;
         }
         Point n1 = new Point(p1.x + dx, p1.y + dy);

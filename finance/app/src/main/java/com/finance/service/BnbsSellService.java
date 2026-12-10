@@ -90,11 +90,13 @@ public class BnbsSellService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
+        // startForegroundService 启动的服务必须先调用 startForeground，包括停止指令
+        startForeground(MONITOR_ID, monitorNotification());
         if (ACTION_STOP.equals(action)) {
+            stopForeground(true);
             stopSelf();
             return START_NOT_STICKY;
         }
-        startForeground(MONITOR_ID, monitorNotification());
         if (!started) {
             started = true;
             monitor.start();

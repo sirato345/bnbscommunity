@@ -21,4 +21,12 @@ public final class LineSelectionGesture {
     public static boolean canStartDrawing(boolean hasSelectedLine, boolean startsOnSelectedLine) {
         return !hasSelectedLine || startsOnSelectedLine;
     }
+
+    public static boolean canSaveEditedLength(boolean ray, double length, double minimumLength) {
+        return ray ? length > 0 : length > minimumLength;
+    }
+
+    public static boolean canSaveTranslation(boolean ray, double distance, double minimumDistance) {
+        return ray ? distance > 0 : distance >= minimumDistance;
+    }
 }

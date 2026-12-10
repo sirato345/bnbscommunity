@@ -33,6 +33,7 @@ import com.finance.view.component.macd.FearGreedAlignment;
 import com.finance.view.component.macd.MacdInfo;
 import com.finance.view.component.macd.SignalLight;
 import com.finance.view.component.stick.ComnInfo;
+import com.finance.view.component.stick.LineSelectionGesture;
 import com.finance.view.component.stick.StickInfo;
 import com.finance.view.component.trendline.TrendLine;
 
@@ -97,6 +98,9 @@ public class MacdView  extends View {
     private List<TrendLine> kdjLines = new ArrayList<>();
     private TrendLine kdjEditLine;
     private Point kdjDownPoint;
+    private Point kdjGestureStart;
+    private int kdjGrabDx;
+    private int kdjGrabDy;
     private Point kdjCurrentPoint;
     private boolean kdjTouchActive;
     private long kdjTapCreatedTime;
@@ -2045,6 +2049,18 @@ public class MacdView  extends View {
             }
             kdjEditLine = findKdjEditLine(x, y);
             kdjDownPoint = new Point((int) x, (int) y);
+            kdjGestureStart = new Point(kdjDownPoint);
+            kdjGrabDx = 0;
+            kdjGrabDy = 0;
+            if (kdjEditLine != null && kdjEditLine.getType() == TrendLine.TYPE_RAY) {
+                Point grabbed = kdjEditLine.getEidtPoint() == 1
+                        ? kdjPoint(kdjEditLine.getDate1(), kdjEditLine.getPrice1())
+                        : kdjPoint(kdjEditLine.getDate2(), kdjEditLine.getPrice2());
+                if (grabbed != null) {
+                    kdjGrabDx = grabbed.x - kdjDownPoint.x;
+                    kdjGrabDy = grabbed.y - kdjDownPoint.y;
+                }
+            }
             kdjCurrentPoint = null;
             invalidate();
             return true;
@@ -2061,15 +2077,24 @@ public class MacdView  extends View {
                     kdjDownPoint = fixed;
                 }
             }
-            kdjCurrentPoint = new Point((int) x, (int) y);
+            kdjCurrentPoint = new Point((int) x + kdjGrabDx, (int) y + kdjGrabDy);
         } else {
             if (action == MotionEvent.ACTION_UP) {
-                kdjCurrentPoint = new Point((int) x, (int) y);
+                kdjCurrentPoint = new Point((int) x + kdjGrabDx, (int) y + kdjGrabDy);
+                if (kdjEditLine != null && kdjEditLine.getType() == TrendLine.TYPE_RAY) {
+                    Point fixed = kdjEditLine.getEidtPoint() == 1
+                            ? kdjPoint(kdjEditLine.getDate2(), kdjEditLine.getPrice2())
+                            : kdjPoint(kdjEditLine.getDate1(), kdjEditLine.getPrice1());
+                    if (fixed != null) {
+                        kdjDownPoint = fixed;
+                    }
+                }
                 finishKdjLine();
             }
             kdjTouchActive = false;
             kdjEditLine = null;
             kdjDownPoint = null;
+            kdjGestureStart = null;
             kdjCurrentPoint = null;
         }
         invalidate();
@@ -2088,7 +2113,13 @@ public class MacdView  extends View {
                 activity.deleteTrendLine(edit.getId());
                 saveKdjLine(edit.getType(), edit.getColor(),
                         edit.getDate1(), value, edit.getDate2(), value);
-            } else if (distance(kdjDownPoint, current) > KDJ_MIN_LENGTH_PX) {
+            } else if ((edit.getType() != TrendLine.TYPE_RAY
+                    || distance(kdjGestureStart,
+                    new Point(current.x - kdjGrabDx, current.y - kdjGrabDy))
+                    > 4 * getResources().getDisplayMetrics().density)
+                    && LineSelectionGesture.canSaveEditedLength(
+                    edit.getType() == TrendLine.TYPE_RAY,
+                    distance(kdjDownPoint, current), KDJ_MIN_LENGTH_PX)) {
                 activity.deleteTrendLine(edit.getId());
                 if (edit.getEidtPoint() == 1) {
                     saveKdjLine(edit.getType(), edit.getColor(),
@@ -2221,6 +2252,9 @@ public class MacdView  extends View {
             if (type == TrendLine.TYPE_HORIZONTAL) {
                 Point p = new Point(0, kdjCurrentPoint.y);
                 drawKdjShape(canvas, type, color, p, p, kdjValueAt(kdjCurrentPoint.y));
+            } else if (type == TrendLine.TYPE_RAY && kdjEditLine != null
+                    && kdjEditLine.getEidtPoint() == 1) {
+                drawKdjShape(canvas, type, color, kdjCurrentPoint, kdjDownPoint, 0f);
             } else {
                 drawKdjShape(canvas, type == TrendLine.TYPE_RAY ? type : TrendLine.TYPE_SEGMENT,
                         color, kdjDownPoint, kdjCurrentPoint, 0f);

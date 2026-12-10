@@ -30,4 +30,20 @@ public class LineSelectionGestureTest {
         assertTrue(LineSelectionGesture.canStartDrawing(true, true));
         assertFalse(LineSelectionGesture.canStartDrawing(true, false));
     }
+
+    @Test
+    public void rayEditsAllowShortLengthsButNotCoincidentEndpoints() {
+        assertTrue(LineSelectionGesture.canSaveEditedLength(true, 10, 120));
+        assertFalse(LineSelectionGesture.canSaveEditedLength(true, 0, 120));
+        assertFalse(LineSelectionGesture.canSaveEditedLength(false, 10, 120));
+        assertTrue(LineSelectionGesture.canSaveEditedLength(false, 121, 120));
+    }
+
+    @Test
+    public void rayTranslationsAllowSmallMovements() {
+        assertTrue(LineSelectionGesture.canSaveTranslation(true, 10, 30));
+        assertFalse(LineSelectionGesture.canSaveTranslation(true, 0, 30));
+        assertFalse(LineSelectionGesture.canSaveTranslation(false, 10, 30));
+        assertTrue(LineSelectionGesture.canSaveTranslation(false, 30, 30));
+    }
 }

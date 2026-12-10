@@ -653,6 +653,15 @@ public class ChartActivity extends FragmentActivity implements Observer,
         }
         String displayedTimeFrame = intradayInterval == null ? timeFrame : intradayInterval;
         List<StickInfo> indicatorHistory = getIndicatorHistory(displayedTimeFrame);
+        if (!isIndicatorHistoryAligned(stickList, indicatorHistory)) {
+            // 缓存的指标历史与当前K线不一致（数据刚更新）时重建，仍不一致则退回可见K线
+            this.indicatorHistory = null;
+            indicatorHistory = getIndicatorHistory(displayedTimeFrame);
+            if (!isIndicatorHistoryAligned(stickList, indicatorHistory)) {
+                indicatorHistory = new ArrayList<>(stickList);
+                this.indicatorHistory = null;
+            }
+        }
         boolean showTdSequential = intradayInterval == null && !isFearGreedSymbol()
                 && (Const.TimeFrame.d.toString().equals(displayedTimeFrame)
                 || Const.TimeFrame.d3.toString().equals(displayedTimeFrame));
@@ -807,6 +816,31 @@ public class ChartActivity extends FragmentActivity implements Observer,
             });
         }
         return records;
+    }
+
+    private static boolean isIndicatorHistoryAligned(List<StickInfo> visible,
+                                                     List<StickInfo> history) {
+        if (visible.isEmpty()) {
+            return true;
+        }
+        String firstDate = visible.get(0).getDate();
+        int offset = -1;
+        for (int i = 0; firstDate != null && i < history.size(); i++) {
+            if (firstDate.equals(history.get(i).getDate())) {
+                offset = i;
+                break;
+            }
+        }
+        if (offset < 0 || offset + visible.size() > history.size()) {
+            return false;
+        }
+        for (int i = 0; i < visible.size(); i++) {
+            String date = visible.get(i).getDate();
+            if (date == null || !date.equals(history.get(offset + i).getDate())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private List<StickInfo> getIndicatorHistory(String displayedTimeFrame) {
