@@ -1886,6 +1886,10 @@ public class ChartActivity extends FragmentActivity implements Observer,
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
+        if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)
+                && stickView != null) {
+            stickView.hideLoupe();
+        }
         if (action == MotionEvent.ACTION_DOWN) {
             editIconTouch = isEditIconTouch(event.getRawX(), event.getRawY());
             if (editIconTouch) {

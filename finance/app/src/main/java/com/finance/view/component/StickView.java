@@ -316,6 +316,12 @@ public class StickView extends View {
     }
 
     public void onTouchEvent(int action, Point point) {
+        if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)
+                && loupeFocus != null) {
+            // 无论手势走哪条分支，抬手都要收起放大镜
+            loupeFocus = null;
+            invalidate();
+        }
         if (action == MotionEvent.ACTION_DOWN) {
             ignoreGesture = point.y < 0 || point.y >= comnInfo.getStickHeight();
             if (ignoreGesture) {
@@ -1111,6 +1117,13 @@ public class StickView extends View {
     protected void onDraw(Canvas canvas) {
         this.drawContent(canvas);
         this.drawLoupe(canvas);
+    }
+
+    public void hideLoupe() {
+        if (loupeFocus != null) {
+            loupeFocus = null;
+            invalidate();
+        }
     }
 
     /* 放大镜只用于波浪、通道、射线、斐波、箱体 */
