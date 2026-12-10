@@ -7,8 +7,6 @@ import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Point;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Handler;
@@ -25,6 +23,7 @@ import com.finance.view.component.stick.IndicatorControlLayout;
 import com.finance.view.component.stick.LineSelectionGesture;
 import com.finance.view.component.stick.ParabolicSarCalculator;
 import com.finance.view.component.stick.PriceAxisPan;
+import com.finance.view.component.stick.SharinganShape;
 import com.finance.view.component.stick.StickInfo;
 import com.finance.view.component.stick.TdSequentialCalculator;
 import com.finance.view.component.trendline.TrendLine;
@@ -1496,8 +1495,19 @@ public class StickView extends View {
         float pad = indicatorLeftPadding();
         for (int i = 0; i < INDICATOR_LABELS.length; i++) {
             paint.setColor(colors[i]);
-            canvas.drawText(INDICATOR_LABELS[i], pad + layout.getStart(i + 1),
-                    indicatorBaseline(paint), paint);
+            float x = pad + layout.getStart(i + 1);
+            float baseline = indicatorBaseline(paint);
+            if (i == 0) {
+                // 下划线从数字“1”的字形左边缘开始，去掉左侧的空白
+                Rect bounds = new Rect();
+                paint.getTextBounds(INDICATOR_LABELS[i], 0, 1, bounds);
+                canvas.save();
+                canvas.clipRect(x + bounds.left, 0, getWidth(), getHeight());
+                canvas.drawText(INDICATOR_LABELS[i], x, baseline, paint);
+                canvas.restore();
+            } else {
+                canvas.drawText(INDICATOR_LABELS[i], x, baseline, paint);
+            }
         }
         drawEye(canvas, pad + layout.getStart(EYE_POSITION), indicatorBaseline(paint), paint,
                 activity.isOverlayHiddenSetting());
@@ -1520,67 +1530,10 @@ public class StickView extends View {
                 centerX + radius + 2, centerY + radius + 2, null);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setStyle(Paint.Style.FILL);
-        float irisRadius = radius * 0.9f;
         paint.setColor(iris);
-        canvas.drawCircle(centerX, centerY, irisRadius, paint);
-        paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
-        // 三片叶片组成的三角星：一片朝下，另两片朝左上、右上；尖端贴着外圈，叶片之间的凹口靠近中心
-        float tipRadius = irisRadius * 0.98f;
-        float notchRadius = irisRadius * 0.34f;
-        float tipHalfAngle = 7f;
-        Path star = new Path();
-        for (int i = 0; i < 3; i++) {
-            float base = 90 + i * 120;
-            float tipLeftX = polarX(centerX, base - tipHalfAngle, tipRadius);
-            float tipLeftY = polarY(centerY, base - tipHalfAngle, tipRadius);
-            if (i == 0) {
-                star.moveTo(tipLeftX, tipLeftY);
-            } else {
-                star.lineTo(tipLeftX, tipLeftY);
-            }
-            star.lineTo(polarX(centerX, base + tipHalfAngle, tipRadius),
-                    polarY(centerY, base + tipHalfAngle, tipRadius));
-            star.lineTo(polarX(centerX, base + 60, notchRadius),
-                    polarY(centerY, base + 60, notchRadius));
-        }
-        star.close();
-        canvas.drawPath(star, paint);
-        // 每个叶片尖端顺时针沿着眼珠内侧延伸出一条细弧线，半径逐渐变小，最后汇入下一片叶片
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setStrokeJoin(Paint.Join.ROUND);
-        paint.setStrokeWidth(Math.max(1f, radius * 0.075f));
-        int steps = 24;
-        for (int i = 0; i < 3; i++) {
-            Path swirl = new Path();
-            for (int k = 0; k <= steps; k++) {
-                float t = k / (float) steps;
-                float angle = 90 + i * 120 + 6 + 112 * t;
-                float swirlRadius = irisRadius * (0.93f - 0.27f * t);
-                float x = polarX(centerX, angle, swirlRadius);
-                float y = polarY(centerY, angle, swirlRadius);
-                if (k == 0) {
-                    swirl.moveTo(x, y);
-                } else {
-                    swirl.lineTo(x, y);
-                }
-            }
-            canvas.drawPath(swirl, paint);
-        }
-        // 中间的红色瞳孔
-        paint.setXfermode(null);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(iris);
-        canvas.drawCircle(centerX, centerY, radius * 0.22f, paint);
+        // 红色区域轮廓取自参考图，黑色部分（含三个尖角的叶片）保持透明
+        canvas.drawPath(SharinganShape.build(centerX, centerY, radius * 0.97f), paint);
         canvas.restoreToCount(layer);
-    }
-
-    private static float polarX(float centerX, float degrees, float distance) {
-        return centerX + (float) Math.cos(Math.toRadians(degrees)) * distance;
-    }
-
-    private static float polarY(float centerY, float degrees, float distance) {
-        return centerY + (float) Math.sin(Math.toRadians(degrees)) * distance;
     }
 
     /* 写轮眼图标在原有尺寸上放大5% */
