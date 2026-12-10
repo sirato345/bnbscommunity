@@ -667,7 +667,7 @@ public class StickView extends View {
     private void saveAndSelectNewLine(TrendLine line) {
         activity.saveTrendLine(line);
         if (line.getId() <= 0) {
-            throw new IllegalStateException("New trend line was not saved");
+            return;
         }
         selectedLineId = line.getId();
     }

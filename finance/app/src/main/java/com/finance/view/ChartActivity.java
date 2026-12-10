@@ -518,11 +518,16 @@ public class ChartActivity extends FragmentActivity implements Observer,
     @Override
     /* ネットデータ更新後、コールバックして画面更新 */
     public synchronized void update(Observable observable, Object data) {
-        if (observable instanceof NetOperatorYahoo && isPastDataUpdate((Object[]) data)) {
-            updateByPastData((Object[]) data);
-        } else {
-            // 当日データ更新
-            updateByYahoo((Object[]) data);
+        try {
+            if (observable instanceof NetOperatorYahoo && isPastDataUpdate((Object[]) data)) {
+                updateByPastData((Object[]) data);
+            } else {
+                // 当日データ更新
+                updateByYahoo((Object[]) data);
+            }
+        } catch (RuntimeException e) {
+            // 网络回调里的画面刷新异常只记录，避免应用闪退
+            LogWriter.getInstance(this).error("数据更新后刷新画面失败", e);
         }
     }
 
@@ -2631,11 +2636,20 @@ public class ChartActivity extends FragmentActivity implements Observer,
     }
 
     public void saveTrendLine(TrendLine trendLine) {
-        controller.saveTrendLine(trendLine);
+        try {
+            controller.saveTrendLine(trendLine);
+        } catch (RuntimeException e) {
+            // 线已被删除或数据库写入失败时不让手势操作导致闪退
+            LogWriter.getInstance(this).error("趋势线保存失败", e);
+        }
     }
 
     public void deleteTrendLine(int id) {
-        controller.deleteTrendLine(id);
+        try {
+            controller.deleteTrendLine(id);
+        } catch (RuntimeException e) {
+            LogWriter.getInstance(this).error("趋势线删除失败", e);
+        }
     }
 
     public void calAverageLine(List<StickInfo> stickList, List<Point> averageList, int average) {
