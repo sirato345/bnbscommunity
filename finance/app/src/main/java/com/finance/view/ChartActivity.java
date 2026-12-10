@@ -44,6 +44,7 @@ import com.finance.view.component.MacdView;
 import com.finance.view.component.StickView;
 import com.finance.view.component.stick.CandleDateIndex;
 import com.finance.view.component.stick.ComnInfo;
+import com.finance.view.component.stick.EraserDrawable;
 import com.finance.view.component.macd.FearGreedAlignment;
 import com.finance.view.component.stick.IndexCandleMerger;
 import com.finance.view.component.stick.PriceAxisPan;
@@ -77,7 +78,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
     private static final int MIN_STICK_WIDTH = 1;
     private static final int MAX_STICK_WIDTH = 60;
     private static final long ZOOM_REFRESH_INTERVAL_MS = 32L;
-    private static final String TREND_SNAP_PREF = "trend_snap_enabled";
     private static final String BNBS_NOTIFICATION_REQUESTED = "bnbs_notification_requested";
 
     // 画面サイズ共通情報
@@ -124,14 +124,10 @@ public class ChartActivity extends FragmentActivity implements Observer,
     private float cryptoSwitchDownY;
     private boolean editTouchBlocked;
     private boolean editIconTouch;
-    private boolean eraserTouch;
     // 手指按下时命中的均线/SAR/BOLL按钮，轻点抬起时才切换，滑动则取消
     private int pendingIndicatorRow = -1;
     private float indicatorDownX;
     private float indicatorDownY;
-    private boolean eraserTouchMoved;
-    private float eraserDownX;
-    private float eraserDownY;
     private float editIconDownX;
     private float editIconDownY;
     private boolean editIconTouchMoved;
@@ -249,8 +245,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
     private LinearLayout trendToolContainer;
     private final List<TextView> trendTypeButtons = new ArrayList<>();
     private TextView trendColorButton;
-    private TextView trendSnapButton;
-    private boolean trendSnapEnabled = true;
+    private TextView trendEraserButton;
     // 平均K線１０日表示フラグ
     public boolean isAvg10Disp;
     // 平均K線２０日表示フラグ
@@ -261,6 +256,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
     public boolean isAvg200Disp = true;
     public boolean isAvg350Disp = true;
     public boolean isSarDisp;
+    // TD Sequential 默认显示
+    public boolean isTdDisp = true;
     // 眼睛图标：隐藏所有画线和均线
     private boolean hideOverlays;
     public boolean isBollDisp;
@@ -312,6 +309,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
             hideOverlays = !hideOverlays;
         } else if (row < StickView.AVERAGE_COUNT) {
             toggleAverageDisplay(row);
+        } else if (row == StickView.TD_CONTROL) {
+            isTdDisp = !isTdDisp;
         } else if (row == StickView.SAR_CONTROL) {
             if (isFearGreedSymbol()) {
                 this.isFearGreedSarDisp = !this.isFearGreedSarDisp;
@@ -335,7 +334,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
     protected void onCreate(Bundle savedInstanceState) {
         // UncaughtExceptionHandlerを実装したクラスをセットする。
         super.onCreate(savedInstanceState);
-        trendSnapEnabled = getPreferences(MODE_PRIVATE).getBoolean(TREND_SNAP_PREF, true);
         if (savedInstanceState != null) {
             intradayInterval = savedInstanceState.getString("IntradayInterval");
         }
@@ -1888,31 +1886,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
-        if (action == MotionEvent.ACTION_DOWN && !isLongPress && stickView != null
-                && stickView.getIndicatorControlRow(event) == StickView.ERASER_CONTROL) {
-            eraserTouch = true;
-            eraserTouchMoved = false;
-            eraserDownX = event.getRawX();
-            eraserDownY = event.getRawY();
-            return true;
-        }
-        if (eraserTouch) {
-            float slop = ViewConfiguration.get(this).getScaledTouchSlop();
-            if (action == MotionEvent.ACTION_POINTER_DOWN
-                    || Math.hypot(event.getRawX() - eraserDownX,
-                            event.getRawY() - eraserDownY) > slop) {
-                eraserTouchMoved = true;
-            }
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                boolean click = action == MotionEvent.ACTION_UP && !eraserTouchMoved
-                        && stickView.getIndicatorControlRow(event) == StickView.ERASER_CONTROL;
-                eraserTouch = false;
-                if (click) {
-                    clearCandleChart();
-                }
-            }
-            return true;
-        }
         if (action == MotionEvent.ACTION_DOWN) {
             editIconTouch = isEditIconTouch(event.getRawX(), event.getRawY());
             if (editIconTouch) {
@@ -1947,19 +1920,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
     private void clearCandleChart() {
         controller.deleteCandleTrendLines(symbol, getTrendLineTimeFrame());
         stickView.clearLineSelection();
-        if (isFearGreedSymbol()) {
-            Arrays.fill(fearGreedAverageDisp, false);
-            isFearGreedSarDisp = false;
-            isFearGreedBollDisp = false;
-        } else {
-            isAvg10Disp = false;
-            isAvg20Disp = false;
-            isAvg50Disp = false;
-            isAvg200Disp = false;
-            isAvg350Disp = false;
-            isSarDisp = false;
-            isBollDisp = false;
-        }
         showUI();
     }
 
@@ -1974,7 +1934,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
     }
 
     private RectF getEditIconTouchBounds() {
-        if (editButton == null || trendSnapButton == null || macdView == null || dateView == null
+        if (editButton == null || trendEraserButton == null || macdView == null || dateView == null
                 || macdView.getWidth() == 0 || dateView.getHeight() == 0) {
             return null;
         }
@@ -1986,7 +1946,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         dateView.getLocationOnScreen(dateLocation);
         float controlsLeft = macdLocation[0] + macdView.getTimeframeControlsLeft();
         float left = macdLocation[0];
-        float top = iconLocation[1] - trendSnapButton.getLayoutParams().height / 2f;
+        float top = iconLocation[1] - trendEraserButton.getLayoutParams().height / 2f;
         float right = EditIconTouchArea.rightEdge(iconLocation[0] + editButton.getWidth(),
                 controlsLeft);
         return new RectF(left, top, right, dateLocation[1]);
@@ -2130,7 +2090,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
                             pendingIndicatorRow = indicatorRow;
                             indicatorDownX = event.getRawX();
                             indicatorDownY = event.getRawY();
-                            if (indicatorRow >= 0 && indicatorRow != StickView.ERASER_CONTROL) {
+                            if (indicatorRow >= 0) {
                                 isDispOperate = true;
                             }
                             int chartY = ajustPoint(event).y;
@@ -2552,20 +2512,29 @@ public class ChartActivity extends FragmentActivity implements Observer,
                 updateTrendToolButtons();
             });
             trendToolContainer.addView(trendColorButton);
-            trendSnapButton = createToolButton();
-            trendSnapButton.setOnClickListener(v -> {
-                trendSnapEnabled = !trendSnapEnabled;
-                getPreferences(MODE_PRIVATE).edit().putBoolean(TREND_SNAP_PREF, trendSnapEnabled).apply();
-                updateTrendToolButtons();
-            });
-            trendToolContainer.addView(trendSnapButton);
+            // 图标画在按钮正中央（与“颜色”文字同一中心线）
+            final EraserDrawable eraserIcon = new EraserDrawable(
+                    Math.round(18 * getResources().getDisplayMetrics().density));
+            trendEraserButton = new TextView(this) {
+                @Override
+                protected void onDraw(android.graphics.Canvas canvas) {
+                    super.onDraw(canvas);
+                    int size = eraserIcon.getIntrinsicWidth();
+                    int left = (getWidth() - size) / 2;
+                    int top = (getHeight() - size) / 2;
+                    eraserIcon.setBounds(left, top, left + size, top + size);
+                    eraserIcon.draw(canvas);
+                }
+            };
+            trendEraserButton.setOnClickListener(v -> clearCandleChart());
+            trendToolContainer.addView(trendEraserButton);
             addContentView(trendToolContainer, new ViewGroup.LayoutParams(-2, -2));
         }
         int toolGap = 0;
         int toolButtonHeight = Math.round(buttonHeight * 0.85f * 0.9f);
         List<TextView> buttons = new ArrayList<>(trendTypeButtons);
         buttons.add(trendColorButton);
-        buttons.add(trendSnapButton);
+        buttons.add(trendEraserButton);
         for (TextView button : buttons) {
             LinearLayout.LayoutParams params =
                     new LinearLayout.LayoutParams(buttonWidth, toolButtonHeight);
@@ -2598,9 +2567,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         }
         trendColorButton.setText("颜色");
         trendColorButton.setTextColor(TREND_COLORS[trendColorIndex]);
-        trendSnapButton.setText(trendSnapEnabled ? "吸附开" : "吸附关");
-        trendSnapButton.setTextColor(trendSnapEnabled ? Color.rgb(66, 165, 245) : Color.WHITE);
-        trendSnapButton.setSelected(trendSnapEnabled);
+        trendEraserButton.setText("");
     }
 
     public int getTrendLineType() {
@@ -2616,7 +2583,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
     }
 
     public boolean isTrendSnapEnabled() {
-        return trendSnapEnabled;
+        return false;
     }
 
     public int getStickWidth() {

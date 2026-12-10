@@ -67,17 +67,16 @@ public class StickView extends View {
     private BollingerBandsCalculator.Bands[] bollingerBands = new BollingerBandsCalculator.Bands[0];
     private static final int BOLL_MIDDLE_COLOR = Color.YELLOW;
     private static final int BOLL_OUTER_COLOR = Const.BOLL_OUTER_COLOR;
-    private static final String[] INDICATOR_LABELS = {"10", "20", "50", "200", "350", "SAR", "BOLL"};
+    private static final String[] INDICATOR_LABELS = {"10", "20", "50", "200", "350", "SAR", "BOLL", "TD"};
     public static final int AVERAGE_COUNT = 5;
     private static final int[] AVERAGE_PERIODS = {10, 20, 50, 200, 350};
     public static final int SAR_CONTROL = 5;
     public static final int BOLL_CONTROL = 6;
-    public static final int ERASER_CONTROL = 7;
+    public static final int TD_CONTROL = 7;
     // 隐藏/显示所有画线和均线的眼睛图标，画在均线数字的左侧
     public static final int EYE_CONTROL = 8;
-    // 控件在一行中的位置：眼睛(0)、均线等标签(1~7)、橡皮擦(8)
+    // 控件在一行中的位置：眼睛(0)、均线等标签(1~8)
     private static final int EYE_POSITION = 0;
-    private static final int ERASER_POSITION = INDICATOR_LABELS.length + 1;
     // 画面表示最大のローソクの数
     private int maxStickCount;
     // 对小数四舍五入
@@ -1191,7 +1190,8 @@ public class StickView extends View {
         if (showOverlays) {
             this.drawTrandLine(canvas);
         }
-        if (showOverlays && tdSequentialEnabled && !activity.isFearGreedSymbol()) {
+        if (showOverlays && tdSequentialEnabled && activity.isTdDisp
+                && !activity.isFearGreedSymbol()) {
             this.drawTDtdSequential(canvas);
         }
         this.drawIndicatorControls(canvas);
@@ -1450,13 +1450,18 @@ public class StickView extends View {
         return paint;
     }
 
+    /* TD 标签只在显示 TD 的周期（日线、三日线）里出现 */
+    private int indicatorLabelCount() {
+        return tdSequentialEnabled && !activity.isFearGreedSymbol()
+                ? INDICATOR_LABELS.length : INDICATOR_LABELS.length - 1;
+    }
+
     private IndicatorControlLayout indicatorLayout(Paint paint) {
-        float[] widths = new float[INDICATOR_LABELS.length + 2];
+        float[] widths = new float[indicatorLabelCount() + 1];
         widths[EYE_POSITION] = paint.getTextSize() * 1.2f;
-        for (int i = 0; i < INDICATOR_LABELS.length; i++) {
+        for (int i = 0; i < indicatorLabelCount(); i++) {
             widths[i + 1] = paint.measureText(INDICATOR_LABELS[i]);
         }
-        widths[ERASER_POSITION] = paint.getTextSize();
         float density = getResources().getDisplayMetrics().density;
         float[] gaps = new float[widths.length - 1];
         for (int i = 0; i < gaps.length; i++) {
@@ -1491,9 +1496,9 @@ public class StickView extends View {
                 : Const.SAR_FALLING_COLOR) : Color.WHITE;
         int[] colors = {Const.AVERAGE_COLORS[0], Const.AVERAGE_COLORS[1],
                 Const.AVERAGE_COLORS[2], Const.AVERAGE_COLORS[3], Const.AVERAGE_COLORS[4],
-                sarColor, BOLL_OUTER_COLOR};
+                sarColor, BOLL_OUTER_COLOR, StickInfo.RISING_COLOR};
         float pad = indicatorLeftPadding();
-        for (int i = 0; i < INDICATOR_LABELS.length; i++) {
+        for (int i = 0; i < indicatorLabelCount(); i++) {
             paint.setColor(colors[i]);
             float x = pad + layout.getStart(i + 1);
             float baseline = indicatorBaseline(paint);
@@ -1511,8 +1516,6 @@ public class StickView extends View {
         }
         drawEye(canvas, pad + layout.getStart(EYE_POSITION), indicatorBaseline(paint), paint,
                 activity.isOverlayHiddenSetting());
-        drawEraser(canvas, pad + layout.getStart(ERASER_POSITION), indicatorBaseline(paint),
-                paint);
     }
 
     /* 神威的写轮眼（卡卡西）：红色眼珠、黑色外圈、三片宽大的黑色叶片和中间的红色瞳孔；隐藏时整体变灰 */
@@ -1541,53 +1544,13 @@ public class StickView extends View {
         return textPaint.getTextSize() * 1.08f * 1.05f;
     }
 
-    private float eraserTop(Paint textPaint) {
+    private float indicatorIconTop(Paint textPaint) {
         float width = textPaint.getTextSize();
         float stroke = Math.max(1f, width * 0.05f);
         float bottom = indicatorBaseline(textPaint) + textPaint.descent() - stroke / 2
                 - 2 * getResources().getDisplayMetrics().density;
         float height = Math.min(width, textPaint.descent() - textPaint.ascent()) - stroke;
         return bottom - height;
-    }
-
-    private void drawEraser(Canvas canvas, float left, float baseline, Paint textPaint) {
-        float width = textPaint.getTextSize();
-        float stroke = Math.max(1f, width * 0.05f);
-        float bottom = baseline + textPaint.descent() - stroke / 2
-                - 2 * getResources().getDisplayMetrics().density;
-        float height = Math.min(width, textPaint.descent() - textPaint.ascent()) - stroke;
-        float top = bottom - height;
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setStrokeWidth(stroke);
-        paint.setStrokeJoin(Paint.Join.ROUND);
-        paint.setStrokeCap(Paint.Cap.ROUND);
-        Path outline = new Path();
-        outline.moveTo(left + width * 0.08f, top + height * 0.64f);
-        outline.lineTo(left + width * 0.57f, top + height * 0.08f);
-        outline.quadTo(left + width * 0.64f, top, left + width * 0.72f, top + height * 0.07f);
-        outline.lineTo(left + width * 0.91f, top + height * 0.25f);
-        outline.quadTo(left + width * 0.98f, top + height * 0.32f,
-                left + width * 0.91f, top + height * 0.40f);
-        outline.lineTo(left + width * 0.43f, bottom);
-        outline.lineTo(left + width * 0.30f, bottom);
-        outline.close();
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(Color.rgb(255, 128, 171));
-        canvas.drawPath(outline, paint);
-        Path tip = new Path();
-        tip.moveTo(left + width * 0.08f, top + height * 0.64f);
-        tip.lineTo(left + width * 0.29f, top + height * 0.40f);
-        tip.lineTo(left + width * 0.62f, top + height * 0.68f);
-        tip.lineTo(left + width * 0.43f, bottom);
-        tip.lineTo(left + width * 0.30f, bottom);
-        tip.close();
-        paint.setColor(Color.rgb(128, 216, 255));
-        canvas.drawPath(tip, paint);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setColor(Color.WHITE);
-        canvas.drawPath(outline, paint);
-        canvas.drawLine(left + width * 0.29f, top + height * 0.40f,
-                left + width * 0.62f, top + height * 0.68f, paint);
     }
 
     private void drawVerticalDateAndLine(Canvas canvas, Paint linePaint, float x, String date) {
@@ -1628,7 +1591,7 @@ public class StickView extends View {
         Paint eraserPaint = indicatorPaint();
         indicatorLayout(eraserPaint);
         float halfStroke = Math.max(0.5f, linePaint.getStrokeWidth() / 2f);
-        float lineBottom = Math.min(eraserTop(eraserPaint) - 2f - halfStroke,
+        float lineBottom = Math.min(indicatorIconTop(eraserPaint) - 2f - halfStroke,
                 comnInfo.getStickHeight() - halfStroke);
         float lineTop = labelInkBottom + 5f + halfStroke;
         if (lineTop < lineBottom) {
@@ -1655,10 +1618,7 @@ public class StickView extends View {
         if (position < 0) {
             return -1;
         }
-        if (position == EYE_POSITION) {
-            return EYE_CONTROL;
-        }
-        return position == ERASER_POSITION ? ERASER_CONTROL : position - 1;
+        return position == EYE_POSITION ? EYE_CONTROL : position - 1;
     }
 
     /* タッチ箇所の価格と日付を描く */
