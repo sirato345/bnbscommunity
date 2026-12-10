@@ -1,6 +1,7 @@
 package com.finance.view.component;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.DashPathEffect;
@@ -115,6 +116,10 @@ public class StickView extends View {
     private int editGrabDy;
     private static final int WAVE_HOLD_MS = 1000;
     private boolean waveGesture;
+    private Point loupeFocus;
+    private boolean loupeOnRight;
+    private Bitmap loupeBitmap;
+    private Canvas loupeCanvas;
     private TrendLine waveEditLine;
     private int waveEditIndex;
     private Point waveHoldAnchor;
@@ -366,6 +371,7 @@ public class StickView extends View {
             }
             return;
         }
+        updateLoupe(action, point);
         if (waveGesture) {
             if (action == MotionEvent.ACTION_CANCEL) {
                 cancelDrawingGesture();
@@ -1104,6 +1110,91 @@ public class StickView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         this.drawContent(canvas);
+        this.drawLoupe(canvas);
+    }
+
+    /* 放大镜只用于波浪、通道、射线、斐波、箱体 */
+    private boolean isLoupeType(int type) {
+        return type == TrendLine.TYPE_WAVE || type == TrendLine.TYPE_CHANNEL
+                || type == TrendLine.TYPE_RAY || type == TrendLine.TYPE_FIBONACCI
+                || type == TrendLine.TYPE_BOX;
+    }
+
+    private float loupeRadius() {
+        return 45 * getResources().getDisplayMetrics().density;
+    }
+
+    private float loupeCenterX() {
+        float margin = 8 * getResources().getDisplayMetrics().density;
+        return loupeOnRight ? getWidth() - margin - loupeRadius() : margin + loupeRadius();
+    }
+
+    private float loupeCenterY() {
+        return 8 * getResources().getDisplayMetrics().density + loupeRadius();
+    }
+
+    /* 手指拖动超过很小距离后显示放大镜；手指进入放大镜区域时左右互换 */
+    private void updateLoupe(int action, Point point) {
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            if (loupeFocus != null) {
+                loupeFocus = null;
+                invalidate();
+            }
+            return;
+        }
+        int type = waveGesture ? TrendLine.TYPE_WAVE
+                : channelLine != null ? channelLine.getType()
+                : editLine != null ? editLine.getType() : activity.getTrendLineType();
+        if (action != MotionEvent.ACTION_MOVE || !isLoupeType(type) || getWidth() == 0
+                || getDistance(selectionDownPoint, point)
+                <= 4 * getResources().getDisplayMetrics().density) {
+            return;
+        }
+        loupeFocus = grabbed(point);
+        float dx = point.x - loupeCenterX();
+        float dy = point.y - loupeCenterY();
+        float reach = loupeRadius() + 12 * getResources().getDisplayMetrics().density;
+        if (dx * dx + dy * dy < reach * reach) {
+            loupeOnRight = !loupeOnRight;
+        }
+        invalidate();
+    }
+
+    private void drawLoupe(Canvas canvas) {
+        if (loupeFocus == null || stickList == null || stickList.isEmpty()) {
+            return;
+        }
+        float radius = loupeRadius();
+        float scale = 2.5f;
+        float cx = loupeCenterX();
+        float cy = loupeCenterY();
+        int size = Math.max(1, Math.round(radius * 2));
+        if (loupeBitmap == null || loupeBitmap.getWidth() != size) {
+            loupeBitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            loupeCanvas = new Canvas(loupeBitmap);
+        }
+        loupeBitmap.eraseColor(Color.BLACK);
+        loupeCanvas.save();
+        loupeCanvas.translate(radius, radius);
+        loupeCanvas.scale(scale, scale);
+        loupeCanvas.translate(-loupeFocus.x, -loupeFocus.y);
+        this.drawContent(loupeCanvas);
+        loupeCanvas.restore();
+        canvas.save();
+        Path circle = new Path();
+        circle.addCircle(cx, cy, radius, Path.Direction.CW);
+        canvas.clipPath(circle);
+        canvas.drawBitmap(loupeBitmap, cx - radius, cy - radius, null);
+        canvas.restore();
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(3);
+        paint.setColor(Color.DKGRAY);
+        canvas.drawCircle(cx, cy, radius, paint);
+        paint.setStrokeWidth(1);
+        paint.setColor(Color.RED);
+        canvas.drawLine(cx - radius, cy, cx + radius, cy, paint);
+        canvas.drawLine(cx, cy - radius, cx, cy + radius, paint);
     }
 
     private void calculateAverageDirections() {
