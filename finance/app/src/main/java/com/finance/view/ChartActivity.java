@@ -2533,7 +2533,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
                 }
             };
             trendEraserButton.setOnClickListener(v -> clearCandleChart());
-            trendToolContainer.addView(trendEraserButton);
+            trendToolContainer.addView(trendEraserButton, 0);
             addContentView(trendToolContainer, new ViewGroup.LayoutParams(-2, -2));
         }
         int toolGap = 0;
