@@ -1448,7 +1448,7 @@ public class StickView extends View {
             canvas.drawRect(stickReck, paint);
             // ローソク足の線を描く
             Rect lineRect = stickInfo.getLineRect();
-            paint.setStrokeWidth(comnInfo.getStickWidth() <= 2 ? 1 : 3);
+            paint.setStrokeWidth(Math.min(3, stickReck.width()));
             paint.setTextSize(Const.FONT_SIZE);
             canvas.drawLine(lineRect.left, lineRect.top, lineRect.right, lineRect.bottom, paint);
         }
@@ -1833,15 +1833,10 @@ public class StickView extends View {
     }
 
     private String getDate(Point point) {
-        // 画面表示最大のローソクの数
         int maxStickCount = comnInfo.getMaxStickCount(stickList.size());
-        for (int i = 0; i < maxStickCount; i++) {
-            StickInfo stick = stickList.get(i);
-            Rect stickRect = stick.getStickRect();
-            if (point.x >= stickRect.left
-                    && point.x < stickRect.left + comnInfo.getStickWidth()) {
-                return stick.getDate();
-            }
+        StickInfo stick = getRelatedStick(point.x);
+        if (stick != null) {
+            return stick.getDate();
         }
         return extrapolateDate(point.x, maxStickCount);
     }
@@ -2348,8 +2343,8 @@ public class StickView extends View {
     public StickInfo getRelatedStick(float x) {
         for (int i = 0; i < maxStickCount; i++) {
             StickInfo stickInfo = stickList.get(i);
-            Rect stickReck = stickInfo.getStickRect();
-            if (x >= stickReck.left && x < stickReck.left + comnInfo.getStickWidth()) {
+            int left = (stickInfo.getIndex() - 1) * comnInfo.getStickWidth();
+            if (x >= left && x < left + comnInfo.getStickWidth()) {
                 return stickInfo;
             }
         }

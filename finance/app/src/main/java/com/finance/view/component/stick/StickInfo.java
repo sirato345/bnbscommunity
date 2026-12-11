@@ -43,7 +43,7 @@ public class StickInfo {
     private boolean isMinValueStick;
     ////////////////// 固定値 //////////////////
     // ローソク足間の間隔
-    public static int BETWEEN_SPACE = 0;
+    public static int BETWEEN_SPACE = 2;
     public static final int RISING_COLOR = Color.GREEN;
     public static final int FALLING_COLOR = 0xFFFFB6C1;
 
@@ -68,13 +68,14 @@ public class StickInfo {
 
     private void calcStickRect() {
         // X軸計算
-        stickRect.left = (int)((index - 1) * comnInfo.getStickWidth());
+        int spacing = comnInfo.getStickWidth();
+        stickRect.left = CandleGeometry.bodyLeft((index - 1) * spacing, spacing);
         // Y軸計算
         int openY = getYPoint(open);
         int closeY = getYPoint(close);
         stickRect.top = Math.min(openY, closeY);
         // X軸計算
-        stickRect.right = stickRect.left + CandleGeometry.bodyWidth(comnInfo.getStickWidth());
+        stickRect.right = stickRect.left + CandleGeometry.bodyWidth(spacing);
         // Y軸計算
         stickRect.bottom = Math.max(openY, closeY);
         // 开盘收盘同等价格时，显示十字星

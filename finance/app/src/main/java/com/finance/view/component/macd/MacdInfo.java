@@ -77,9 +77,9 @@ public class MacdInfo {
 
     private void calcMacdOsciRect() {
         // X軸計算
-        macdOsciRect.left = stickInfo.getStickRect().left;
+        macdOsciRect.left = (stickInfo.getIndex() - 1) * comnInfo.getStickWidth();
         // X軸計算
-        macdOsciRect.right = stickInfo.getStickRect().right;
+        macdOsciRect.right = macdOsciRect.left + comnInfo.getStickWidth();
         int valueY = getYPoint(macd_osci);
         macdOsciRect.top = Math.min(valueY, zero_axis);
         macdOsciRect.bottom = Math.max(valueY, zero_axis);
@@ -87,9 +87,9 @@ public class MacdInfo {
 
     private void calcMacdRect() {
         // X軸計算
-        macdRect.left = stickInfo.getStickRect().left;
+        macdRect.left = (stickInfo.getIndex() - 1) * comnInfo.getStickWidth();
         // X軸計算
-        macdRect.right = stickInfo.getStickRect().right;
+        macdRect.right = macdRect.left + comnInfo.getStickWidth();
         int valueY = getYPoint(macd);
         macdRect.top = Math.min(valueY, zero_axis);
         macdRect.bottom = Math.max(valueY, zero_axis);
