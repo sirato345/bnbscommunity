@@ -68,4 +68,17 @@ public class IndicatorControlLayoutTest {
         assertEquals(0, layout.hitTest(21));
         assertEquals(1, layout.hitTest(23));
     }
+
+    @Test
+    public void offsetLastControlMovesItsHitAreaByPixelsWithoutMovingOtherLabels() {
+        IndicatorControlLayout layout = new IndicatorControlLayout(
+                new float[] {20, 20, 20}, 8, 56);
+        float previousStart = layout.getStart(1);
+        float lastStart = layout.getStart(2);
+        layout.offsetLastControl(-10);
+        assertEquals(previousStart, layout.getStart(1), 0f);
+        assertEquals(lastStart - 10, layout.getStart(2), 0f);
+        assertEquals(2, layout.hitTest(lastStart - 9, 4));
+        assertEquals(-1, layout.hitTest(56, 4));
+    }
 }

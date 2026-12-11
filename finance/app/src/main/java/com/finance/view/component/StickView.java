@@ -74,6 +74,8 @@ public class StickView extends View {
     public static final int SAR_CONTROL = 5;
     public static final int BOLL_CONTROL = 6;
     public static final int TD_CONTROL = 7;
+    private static final float TD_LABEL_OFFSET_X = -12f;
+    private static final float TD_LABEL_OFFSET_Y = 1f;
     // 隐藏/显示所有画线和均线的眼睛图标，画在均线数字的左侧
     public static final int EYE_CONTROL = 8;
     // 控件在一行中的位置：眼睛(0)、均线等标签(1~8)
@@ -1578,6 +1580,9 @@ public class StickView extends View {
         gaps[EYE_POSITION] = 4 * density;
         IndicatorControlLayout layout = new IndicatorControlLayout(widths, gaps,
                 getWidth() - indicatorLeftPadding());
+        if (indicatorLabelCount() == INDICATOR_LABELS.length) {
+            layout.offsetLastControl(TD_LABEL_OFFSET_X);
+        }
         paint.setTextSize(paint.getTextSize() * layout.getScale());
         return layout;
     }
@@ -1609,7 +1614,7 @@ public class StickView extends View {
         for (int i = 0; i < indicatorLabelCount(); i++) {
             paint.setColor(colors[i]);
             float x = pad + layout.getStart(i + 1);
-            float baseline = indicatorBaseline(paint);
+            float baseline = indicatorBaseline(paint) + (i == TD_CONTROL ? TD_LABEL_OFFSET_Y : 0f);
             if (i == 0) {
                 // 下划线从数字“1”的字形左边缘开始，去掉左侧的空白
                 Rect bounds = new Rect();
@@ -1723,7 +1728,8 @@ public class StickView extends View {
         // 只在图标或数字（含左右少量余量）上命中，空白处不响应
         int position = layout.hitTest(x - indicatorLeftPadding(),
                 4 * getResources().getDisplayMetrics().density);
-        if (position < 0) {
+        if (position < 0 || (position == TD_CONTROL + 1
+                && y < indicatorBaseline(paint) + paint.ascent() + TD_LABEL_OFFSET_Y)) {
             return -1;
         }
         return position == EYE_POSITION ? EYE_CONTROL : position - 1;

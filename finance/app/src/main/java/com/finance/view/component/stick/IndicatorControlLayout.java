@@ -4,7 +4,6 @@ public final class IndicatorControlLayout {
     private final float[] starts;
     private final float[] ends;
     private final float scale;
-    private final float[] gaps;
 
     public IndicatorControlLayout(float[] widths, float gap, float availableWidth) {
         this(widths, createGaps(widths.length, gap), availableWidth);
@@ -16,7 +15,6 @@ public final class IndicatorControlLayout {
         }
         starts = new float[widths.length];
         ends = new float[widths.length];
-        this.gaps = gaps.clone();
         float total = 0;
         for (float width : widths) {
             total += width;
@@ -51,6 +49,13 @@ public final class IndicatorControlLayout {
         return starts[index];
     }
 
+    public void offsetLastControl(float offset) {
+        if (starts.length > 0) {
+            starts[starts.length - 1] += offset;
+            ends[ends.length - 1] += offset;
+        }
+    }
+
     public int hitTest(float x) {
         for (int i = 0; i < starts.length; i++) {
             float left = i == 0 ? starts[i] : (ends[i - 1] + starts[i]) / 2;
@@ -65,11 +70,16 @@ public final class IndicatorControlLayout {
     /* 只在文字本身及左右tolerance范围内命中（tolerance不超过间隔的一半，相邻控件不会重叠） */
     public int hitTest(float x, float tolerance) {
         float safeTolerance = Math.max(0f, tolerance);
+        for (int i = starts.length - 1; i >= 0; i--) {
+            if (x >= starts[i] && x <= ends[i]) {
+                return i;
+            }
+        }
         for (int i = 0; i < starts.length; i++) {
             float leftMargin = i == 0 ? 0
-                    : Math.min(safeTolerance, gaps[i - 1] * scale / 2);
+                    : Math.min(safeTolerance, Math.max(0f, starts[i] - ends[i - 1]) / 2);
             float rightMargin = i == ends.length - 1 ? 0
-                    : Math.min(safeTolerance, gaps[i] * scale / 2);
+                    : Math.min(safeTolerance, Math.max(0f, starts[i + 1] - ends[i]) / 2);
             if (x >= starts[i] - leftMargin && x <= ends[i] + rightMargin) {
                 return i;
             }
