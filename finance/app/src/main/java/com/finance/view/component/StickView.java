@@ -362,7 +362,7 @@ public class StickView extends View {
         }
         if (action == MotionEvent.ACTION_UP && LineSelectionGesture.isTap(selectionMoved,
                 getDistance(selectionDownPoint, point), TAP_SLOP_PX,
-                editLine != null || channelLine != null,
+                editLine != null || channelLine != null || waveEditLine != null,
                 4 * getResources().getDisplayMetrics().density)) {
             TrendLine hit = findSelectableLine(point);
             if (hit != null || selectedLineId != -1) {
@@ -688,24 +688,32 @@ public class StickView extends View {
         selectedLineId = line.getId();
     }
 
-    /* 触摸点是否落在已保存五浪线的端点上，命中则记录线和端点序号 */
-    private boolean hitWavePoint(Point point) {
+    private int selectedWavePointIndex(Point point) {
+        TrendLine selected = getSelectedLine();
+        if (selected == null || !isWaveType(selected.getType())) {
+            return -1;
+        }
+        List<Point> pixels = getWavePixels(selected.getWavePoints());
         double best = Const.EDIT_DISTANCE;
-        waveEditLine = null;
-        for (TrendLine trendLine : trendLines) {
-            if (trendLine.getId() != selectedLineId || !isWaveType(trendLine.getType())) {
-                continue;
-            }
-            List<Point> pixels = this.getWavePixels(trendLine.getWavePoints());
-            for (int i = 0; pixels != null && i < pixels.size(); i++) {
-                double d = this.getDistance(pixels.get(i), point);
-                if (d <= best) {
-                    best = d;
-                    waveEditLine = trendLine;
-                    waveEditIndex = i;
-                }
+        int index = -1;
+        for (int i = 0; pixels != null && i < pixels.size(); i++) {
+            double distance = getDistance(pixels.get(i), point);
+            if (distance <= best) {
+                best = distance;
+                index = i;
             }
         }
+        return index;
+    }
+
+    public boolean isSelectedWavePointHit(Point point) {
+        return selectedWavePointIndex(point) >= 0;
+    }
+
+    /* 触摸点是否落在已保存五浪线的端点上，命中则记录线和端点序号 */
+    private boolean hitWavePoint(Point point) {
+        waveEditIndex = selectedWavePointIndex(point);
+        waveEditLine = waveEditIndex >= 0 ? getSelectedLine() : null;
         return waveEditLine != null;
     }
 

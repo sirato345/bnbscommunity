@@ -1727,6 +1727,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         outState.putBoolean("Avg200Disp", this.isAvg200Disp);
         outState.putBoolean("Avg350Disp", this.isAvg350Disp);
         outState.putBoolean("SarDisp", this.isSarDisp);
+        outState.putBoolean("TdDisp", this.isTdDisp);
         outState.putBoolean("HideOverlays", this.hideOverlays);
         outState.putBoolean("BollDisp", this.isBollDisp);
         outState.putBoolean("FearGreedSarDisp", this.isFearGreedSarDisp);
@@ -1755,6 +1756,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         this.isAvg200Disp = savedInstanceState.getBoolean("Avg200Disp", true);
         this.isAvg350Disp = savedInstanceState.getBoolean("Avg350Disp", true);
         this.isSarDisp = savedInstanceState.getBoolean("SarDisp");
+        this.isTdDisp = savedInstanceState.getBoolean("TdDisp", true);
         this.hideOverlays = savedInstanceState.getBoolean("HideOverlays");
         this.isBollDisp = savedInstanceState.getBoolean("BollDisp");
         this.isFearGreedSarDisp = savedInstanceState.getBoolean("FearGreedSarDisp");
@@ -2035,7 +2037,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
                     return true;
                 }
                 if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                    priceLimitTouchGesture = isCryptoSymbol() && stickView.isPriceLimitHit(event);
+                    priceLimitTouchGesture = isCryptoSymbol() && stickView.isPriceLimitHit(event)
+                            && !stickView.isSelectedWavePointHit(ajustPoint(event));
                 }
                 if (priceLimitTouchGesture) {
                     ges.onTouchEvent(event);
@@ -2292,7 +2295,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
             }
             return true;
         }
-        if (isCryptoSymbol() && stickView.isPriceLimitHit(e)) {
+        if (isCryptoSymbol() && stickView.isPriceLimitHit(e)
+                && (!isEidtMode || !stickView.isSelectedWavePointHit(ajustPoint(e)))) {
             priceAxisInverted = !priceAxisInverted;
             showUI();
             return true;
@@ -2415,12 +2419,12 @@ public class ChartActivity extends FragmentActivity implements Observer,
         return distance;
     }
 
-    /*调整按下位置、将顶部状态栏７５像素的高度除去*/
+    /* 将屏幕触摸坐标转换为K线视图坐标 */
     private Point ajustPoint(MotionEvent e) {
-        Point point = new Point();
-        point.x = (int)(e.getX());
-        point.y = (int)(e.getY() - 75);
-        return point;
+        int[] location = new int[2];
+        stickView.getLocationOnScreen(location);
+        return new Point((int) (e.getRawX() - location[0]),
+                (int) (e.getRawY() - location[1]));
     }
 
     /*編集ボタン*/
