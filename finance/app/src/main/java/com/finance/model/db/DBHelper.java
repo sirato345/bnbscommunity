@@ -22,7 +22,7 @@ public class DBHelper extends SQLiteOpenHelper {
             "CREATE TABLE IF NOT EXISTS %s (Date TEXT PRIMARY KEY, Open REAL, High REAL, Low REAL, Close REAL)";
     private static final String CREATE_TREND_LINE_TABLE_SQL =
             "CREATE TABLE IF NOT EXISTS %s (Id INTEGER PRIMARY KEY AUTOINCREMENT, Symbol TEXT, Timeframe TEXT, " +
-                    "Date1 TEXT, Price1 REAL, Date2 TEXT, Price2 REAL, Type INTEGER DEFAULT 0, Color INTEGER DEFAULT -1, Offset REAL DEFAULT 0, Points TEXT DEFAULT '')";
+                    "Date1 TEXT, Price1 REAL, Date2 TEXT, Price2 REAL, Type INTEGER DEFAULT 0, Color INTEGER DEFAULT -1, Offset REAL DEFAULT 0, Points TEXT DEFAULT '', XOffsets TEXT DEFAULT '')";
 
     private final List<String> tableList;
 
@@ -52,6 +52,9 @@ public class DBHelper extends SQLiteOpenHelper {
         }
         if (oldVersion < 11) {
             addTrendLineColumn(db, "Points TEXT DEFAULT ''", "Points");
+        }
+        if (oldVersion < 17) {
+            addTrendLineColumn(db, "XOffsets TEXT DEFAULT ''", "XOffsets");
         }
         if (oldVersion < 12) {
             // TRUMP已删除：清理旧表

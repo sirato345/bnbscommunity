@@ -7,6 +7,8 @@ import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.finance.common.MyApp;
+import com.finance.common.Const;
+import com.finance.view.component.trendline.TrendLine;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -21,6 +23,67 @@ import static org.junit.Assert.assertTrue;
 
 @RunWith(AndroidJUnit4.class)
 public class BmnrDatabaseUpgradeTest {
+    @Test
+    public void drawingOffsetsSurviveDatabaseSaveAndLoad() throws Exception {
+        Field helperField = DBOperator.class.getDeclaredField("dbHelper");
+        Field writableField = DBOperator.class.getDeclaredField("dbWritable");
+        Field readableField = DBOperator.class.getDeclaredField("dbReadable");
+        helperField.setAccessible(true);
+        writableField.setAccessible(true);
+        readableField.setAccessible(true);
+        Object previousHelper = helperField.get(null);
+        Object previousWritable = writableField.get(null);
+        Object previousReadable = readableField.get(null);
+        try (SQLiteDatabase db = SQLiteDatabase.create(null);
+             DBHelper helper = new DBHelper(ApplicationProvider.getApplicationContext())) {
+            helper.onCreate(db);
+            helperField.set(null, helper);
+            writableField.set(null, db);
+            readableField.set(null, db);
+            DBOperator operator = new DBOperator(null);
+            TrendLine line = new TrendLine();
+            line.setSymbol("test");
+            line.setTimeFrame("d");
+            line.setDate1("20260101");
+            line.setDate2("20260102");
+            line.setXOffset(0, 0.25f);
+            line.setXOffset(1, -0.5f);
+            operator.saveTrendLine(line);
+            Object[] result = operator.loadTrendLines("test", "d").get(0);
+            assertEquals("20260101", result[3]);
+            assertEquals("20260102", result[5]);
+            TrendLine restored = new TrendLine();
+            restored.setXOffsets((String) result[11]);
+            assertEquals(0.25f, restored.getXOffset(0), 0f);
+            assertEquals(-0.5f, restored.getXOffset(1), 0f);
+        } finally {
+            helperField.set(null, previousHelper);
+            writableField.set(null, previousWritable);
+            readableField.set(null, previousReadable);
+        }
+    }
+
+    @Test
+    public void upgradePreservesExistingDrawingAndAddsEmptyOffsets() {
+        try (SQLiteDatabase db = SQLiteDatabase.create(null);
+             DBHelper helper = new DBHelper(ApplicationProvider.getApplicationContext())) {
+            db.execSQL("CREATE TABLE " + Const.TREND_LINE_TABLE
+                    + " (Id INTEGER PRIMARY KEY, Symbol TEXT, Timeframe TEXT, Date1 TEXT, "
+                    + "Price1 REAL, Date2 TEXT, Price2 REAL, Type INTEGER, Color INTEGER, "
+                    + "Offset REAL, Points TEXT)");
+            db.execSQL("INSERT INTO " + Const.TREND_LINE_TABLE
+                    + " VALUES (1, 'test', 'd', '20260101', 1, '20260102', 2, 3, 0, 0, '')");
+            helper.onUpgrade(db, 16, 17);
+            try (Cursor cursor = db.rawQuery("SELECT Date1, Date2, XOffsets FROM "
+                    + Const.TREND_LINE_TABLE + " WHERE Id = 1", null)) {
+                assertTrue(cursor.moveToFirst());
+                assertEquals("20260101", cursor.getString(0));
+                assertEquals("20260102", cursor.getString(1));
+                assertEquals("", cursor.getString(2));
+            }
+        }
+    }
+
     @Test
     public void pendingBackfillOverridesRecentHistorySyncSuccess() {
         MyApp app = ApplicationProvider.getApplicationContext();

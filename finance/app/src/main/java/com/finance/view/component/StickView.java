@@ -20,6 +20,7 @@ import com.finance.view.ChartActivity;
 import com.finance.view.component.stick.AverageTrend;
 import com.finance.view.component.stick.BollingerBandsCalculator;
 import com.finance.view.component.stick.ComnInfo;
+import com.finance.view.component.stick.DrawingXPosition;
 import com.finance.view.component.stick.IndicatorControlLayout;
 import com.finance.view.component.stick.LineSelectionGesture;
 import com.finance.view.component.stick.ParabolicSarCalculator;
@@ -127,6 +128,7 @@ public class StickView extends View {
     private Point waveHoldAnchor;
     // 点击时手指的自然抖动范围，小于此距离不当作拖动
     private static final int TAP_SLOP_PX = 30;
+    private static final float CIRCLE_RADIUS_PX = 20f;
     private float channelStartOffsetPx;
     private static final float[] FIB_LEVELS = {0f, 0.236f, 0.382f, 0.5f, 0.618f, 0.786f, 1f};
     private static final float FNG_AXIS_MAX = 100f;
@@ -342,6 +344,7 @@ public class StickView extends View {
                 }
             }
             TrendLine selected = getSelectedLine();
+            TrendLine circle = selected == null ? findCircle(point) : null;
             boolean onSelected = selected != null
                     && getLineDistance(selected, point) <= Const.EDIT_DISTANCE;
             selectedLineBlocksDrawing = !LineSelectionGesture.canStartDrawing(
@@ -350,7 +353,7 @@ public class StickView extends View {
                 waveGesture = false;
                 return;
             }
-            waveGesture = wavePoint || (isWaveType(activity.getTrendLineType())
+            waveGesture = wavePoint || (circle == null && isWaveType(activity.getTrendLineType())
                     && !onSelected);
         }
         if (ignoreGesture || selectionDownPoint == null) {
@@ -360,7 +363,9 @@ public class StickView extends View {
                 && getDistance(selectionDownPoint, point) > TAP_SLOP_PX) {
             selectionMoved = true;
         }
-        if (action == MotionEvent.ACTION_UP && LineSelectionGesture.isTap(selectionMoved,
+        if (action == MotionEvent.ACTION_UP
+                && (channelLine == null || channelLine.getType() != TrendLine.TYPE_CIRCLE)
+                && LineSelectionGesture.isTap(selectionMoved,
                 getDistance(selectionDownPoint, point), TAP_SLOP_PX,
                 editLine != null || channelLine != null || waveEditLine != null,
                 4 * getResources().getDisplayMetrics().density)) {
@@ -397,7 +402,11 @@ public class StickView extends View {
         switch (action) {
             case MotionEvent.ACTION_DOWN:
                 this.editLine = this.getEditLine(point);
-                this.channelLine = editLine == null ? this.getChannelLine(point) : null;
+                this.channelLine = editLine == null && getSelectedLine() == null
+                        ? findCircle(point) : null;
+                if (editLine == null && channelLine == null) {
+                    this.channelLine = this.getChannelLine(point);
+                }
                 this.channelOffsetPx = channelLine == null ? 0 : this.getChannelOffsetPx(channelLine);
                 this.channelStartOffsetPx = channelOffsetPx;
                 this.channelMove = channelLine != null
@@ -406,8 +415,8 @@ public class StickView extends View {
                 this.currentPoint = null;
                 if (editLine != null) {
                     Point end = editLine.getEidtPoint() == 1
-                            ? this.getVirtualPoint(editLine.getDate1(), editLine.getPrice1())
-                            : this.getVirtualPoint(editLine.getDate2(), editLine.getPrice2());
+                            ? this.getLinePoint(editLine, 0)
+                            : this.getLinePoint(editLine, 1);
                     if (end != null) {
                         editGrabDx = end.x - point.x;
                         editGrabDy = end.y - point.y;
@@ -420,18 +429,15 @@ public class StickView extends View {
                 if (this.channelLine != null) {
                     if (!channelMove) {
                         // 以按下时的间距为起点按位移调整，避免线跳到手指位置
-                        boolean moved = this.getDistance(downPoint, point) >= TAP_SLOP_PX;
-                        this.channelOffsetPx = moved
-                                ? channelStartOffsetPx + (point.y - downPoint.y)
-                                : channelStartOffsetPx;
+                        this.channelOffsetPx = channelStartOffsetPx + (point.y - downPoint.y);
                     }
                     this.currentPoint = point;
                     break;
                 }
                 if (this.editLine != null && editLine.getType() != TrendLine.TYPE_HORIZONTAL) {
                     Point fixed = editLine.getEidtPoint() == 1
-                            ? this.getVirtualPoint(editLine.getDate2(), editLine.getPrice2())
-                            : this.getVirtualPoint(editLine.getDate1(), editLine.getPrice1());
+                            ? this.getLinePoint(editLine, 1)
+                            : this.getLinePoint(editLine, 0);
                     if (fixed != null) {
                         this.downPoint = fixed;
                     }
@@ -439,12 +445,16 @@ public class StickView extends View {
                 this.currentPoint = this.snap(editLine != null ? this.grabbed(point) : point);
                 break;
             case MotionEvent.ACTION_UP:
-                if (channelLine != null && channelLine.getType() == TrendLine.TYPE_RAY) {
+                if (channelLine != null && currentPoint != null) {
                     currentPoint = point;
-                } else if (editLine != null && editLine.getType() == TrendLine.TYPE_RAY) {
+                    if (!channelMove) {
+                        channelOffsetPx = channelStartOffsetPx + (point.y - downPoint.y);
+                    }
+                } else if (editLine != null && currentPoint != null
+                        && editLine.getType() != TrendLine.TYPE_HORIZONTAL) {
                     Point fixed = editLine.getEidtPoint() == 1
-                            ? this.getVirtualPoint(editLine.getDate2(), editLine.getPrice2())
-                            : this.getVirtualPoint(editLine.getDate1(), editLine.getPrice1());
+                            ? this.getLinePoint(editLine, 1)
+                            : this.getLinePoint(editLine, 0);
                     if (fixed != null) {
                         downPoint = fixed;
                         currentPoint = this.snap(this.grabbed(point));
@@ -471,8 +481,9 @@ public class StickView extends View {
                         : activity.getTrendLineType();
                 if (downPoint != null && editLine == null
                         && (activeType == TrendLine.TYPE_HORIZONTAL
-                        || activeType == TrendLine.TYPE_VERTICAL)) {
-                    // 水平线和垂直线支持直接点击创建
+                        || activeType == TrendLine.TYPE_VERTICAL
+                        || activeType == TrendLine.TYPE_CIRCLE)) {
+                    // 单点图形支持直接点击创建
                     boolean tap = currentPoint == null;
                     if (tap) {
                         currentPoint = downPoint;
@@ -480,8 +491,7 @@ public class StickView extends View {
                     this.saveTrendLine();
                 } else if (downPoint != null && currentPoint != null) {
                     int length = this.getDistance(downPoint, currentPoint);
-                    if ((editLine != null && LineSelectionGesture.canSaveEditedLength(
-                            activeType == TrendLine.TYPE_RAY, length, 120))
+                    if ((editLine != null && length > 0)
                             || (editLine == null && length > 120) || (editLine != null
                             && (editLine.getType() == TrendLine.TYPE_HORIZONTAL
                             || editLine.getType() == TrendLine.TYPE_VERTICAL))) {
@@ -536,6 +546,9 @@ public class StickView extends View {
         TrendLine nearest = null;
         double best = Const.EDIT_DISTANCE;
         for (TrendLine line : trendLines) {
+            if (line.getType() == TrendLine.TYPE_CIRCLE) {
+                continue;
+            }
             double distance = getLineDistance(line, point);
             if (distance <= best) {
                 nearest = line;
@@ -543,6 +556,26 @@ public class StickView extends View {
             }
         }
         return nearest;
+    }
+
+    private TrendLine findCircle(Point point) {
+        TrendLine nearest = null;
+        double best = 8 * getResources().getDisplayMetrics().density;
+        for (TrendLine line : trendLines) {
+            if (line.getType() != TrendLine.TYPE_CIRCLE) {
+                continue;
+            }
+            double distance = getLineDistance(line, point);
+            if (distance <= best) {
+                nearest = line;
+                best = distance;
+            }
+        }
+        return nearest;
+    }
+
+    public boolean isUnselectedCircleHit(Point point) {
+        return getSelectedLine() == null && findCircle(point) != null;
     }
 
     /*
@@ -577,6 +610,9 @@ public class StickView extends View {
                 waveHoldAnchor = null;
                 if (downPoint != null) {
                     if (waveEditLine != null) {
+                        if (currentPoint != null) {
+                            currentPoint = this.snap(this.grabbed(point));
+                        }
                         this.saveWaveEdit();
                     } else {
                         boolean moved = currentPoint != null
@@ -628,7 +664,8 @@ public class StickView extends View {
             return true;
         }
         Object[] last = draft.get(draft.size() - 1);
-        Point lastPixel = this.getVirtualPoint((String) last[0], (Float) last[1]);
+        Point lastPixel = this.getVirtualPoint((String) last[0], (Float) last[1],
+                last.length > 2 ? (Float) last[2] : 0f);
         return lastPixel == null || this.getDistance(lastPixel, p) > TAP_SLOP_PX;
     }
 
@@ -638,7 +675,7 @@ public class StickView extends View {
 
     private void commitWavePoint(Point p) {
         List<Object[]> draft = activity.getWaveDraft();
-        draft.add(new Object[] {this.getDate(p), this.getPrice(p)});
+        draft.add(this.getDrawingPoint(p));
         if (draft.size() >= WAVE_POINT_COUNT) {
             this.finishWave();
         }
@@ -668,8 +705,9 @@ public class StickView extends View {
             return;
         }
         List<Object[]> points = waveEditLine.getWavePoints();
-        points.set(waveEditIndex,
-                new Object[] {this.getDate(currentPoint), this.getPrice(currentPoint)});
+        points.set(waveEditIndex, activity.isTrendSnapEnabled()
+                ? this.getDrawingPoint(currentPoint)
+                : this.moveDrawingPoint(points.get(waveEditIndex), currentPoint));
         TrendLine trendLine = new TrendLine();
         trendLine.setId(waveEditLine.getId());
         trendLine.setSymbol(waveEditLine.getSymbol());
@@ -720,7 +758,8 @@ public class StickView extends View {
     private List<Point> getWavePixels(List<Object[]> points) {
         List<Point> pixels = new ArrayList<>();
         for (Object[] item : points) {
-            Point p = this.getVirtualPoint((String) item[0], (Float) item[1]);
+            Point p = this.getVirtualPoint((String) item[0], (Float) item[1],
+                    item.length > 2 ? (Float) item[2] : 0f);
             if (p == null) {
                 return null;
             }
@@ -776,9 +815,13 @@ public class StickView extends View {
     /* 双击：删除线。双击的第一下点击可能刚画出一条水平线，先撤销它，再删除原有的线 */
     public void onDoubleTap(Point point) {
         TrendLine selected = getSelectedLine();
+        if (selected == null) {
+            selected = findCircle(point);
+        }
         cancelDrawingGesture();
         ignoreGesture = true;
-        if (selected != null && getLineDistance(selected, point) <= Const.EDIT_DISTANCE) {
+        if (selected != null && (selected.getType() == TrendLine.TYPE_CIRCLE
+                || getLineDistance(selected, point) <= Const.EDIT_DISTANCE)) {
             activity.deleteTrendLine(selected.getId());
             trendLines.remove(selected);
             selectedLineId = -1;
@@ -797,13 +840,17 @@ public class StickView extends View {
             }
             return best;
         }
-        Point p1 = this.getVirtualPoint(trendLine.getDate1(), trendLine.getPrice1());
-        Point p2 = this.getVirtualPoint(trendLine.getDate2(), trendLine.getPrice2());
+        Point p1 = this.getLinePoint(trendLine, 0);
+        Point p2 = this.getLinePoint(trendLine, 1);
         if (p1 == null || p2 == null) {
             return Double.MAX_VALUE;
         }
         if (trendLine.getType() == TrendLine.TYPE_VERTICAL) {
             return Math.abs(point.x - p1.x);
+        }
+        if (trendLine.getType() == TrendLine.TYPE_CIRCLE) {
+            return Math.max(0, Math.hypot(point.x - p1.x, point.y - p1.y)
+                    - CIRCLE_RADIUS_PX);
         }
         if (trendLine.getType() == TrendLine.TYPE_FIBONACCI) {
             double best = Double.MAX_VALUE;
@@ -870,8 +917,8 @@ public class StickView extends View {
 
     /* 手指所在位置相对基准线的垂直偏移 */
     private float getChannelDragOffsetPx(TrendLine trendLine, Point point) {
-        Point p1 = this.getVirtualPoint(trendLine.getDate1(), trendLine.getPrice1());
-        Point p2 = this.getVirtualPoint(trendLine.getDate2(), trendLine.getPrice2());
+        Point p1 = this.getLinePoint(trendLine, 0);
+        Point p2 = this.getLinePoint(trendLine, 1);
         if (p1 == null || p2 == null) {
             return 0;
         }
@@ -883,11 +930,11 @@ public class StickView extends View {
     /* 已有平行线时，按在基准线上才整体移动；尚无平行线时拖动用于拉出平行线 */
     private boolean isOnChannelBase(TrendLine trendLine, Point point) {
         float offsetPx = this.getChannelOffsetPx(trendLine);
-        if (Math.abs(offsetPx) < 10) {
+        if (offsetPx == 0) {
             return false;
         }
-        Point p1 = this.getVirtualPoint(trendLine.getDate1(), trendLine.getPrice1());
-        Point p2 = this.getVirtualPoint(trendLine.getDate2(), trendLine.getPrice2());
+        Point p1 = this.getLinePoint(trendLine, 0);
+        Point p2 = this.getLinePoint(trendLine, 1);
         if (p1 == null || p2 == null) {
             return false;
         }
@@ -899,19 +946,16 @@ public class StickView extends View {
 
     /* 整体平移通道线（基准线和平行线一起） */
     private void saveChannelMove() {
-        Point p1 = this.getVirtualPoint(channelLine.getDate1(), channelLine.getPrice1());
-        Point p2 = this.getVirtualPoint(channelLine.getDate2(), channelLine.getPrice2());
+        Point p1 = this.getLinePoint(channelLine, 0);
+        Point p2 = this.getLinePoint(channelLine, 1);
         if (p1 == null || p2 == null || downPoint == null) {
             return;
         }
         int dx = currentPoint.x - downPoint.x;
         int dy = currentPoint.y - downPoint.y;
-        if (!LineSelectionGesture.canSaveTranslation(channelLine.getType() == TrendLine.TYPE_RAY,
-                this.getDistance(downPoint, currentPoint), TAP_SLOP_PX)) {
+        if (dx == 0 && dy == 0) {
             return;
         }
-        Point n1 = new Point(p1.x + dx, p1.y + dy);
-        Point n2 = new Point(p2.x + dx, p2.y + dy);
         TrendLine trendLine = new TrendLine();
         trendLine.setId(channelLine.getId());
         trendLine.setSymbol(channelLine.getSymbol());
@@ -919,31 +963,37 @@ public class StickView extends View {
         trendLine.setType(channelLine.getType());
         trendLine.setColor(channelLine.getColor());
         if (isWaveType(channelLine.getType())) {
-            List<Point> pixels = getWavePixels(channelLine.getWavePoints());
+            List<Object[]> originalPoints = channelLine.getWavePoints();
+            List<Point> pixels = getWavePixels(originalPoints);
             if (pixels == null) {
                 return;
             }
             List<Object[]> points = new ArrayList<>();
-            for (Point pixel : pixels) {
+            for (int i = 0; i < pixels.size(); i++) {
+                Point pixel = pixels.get(i);
                 Point moved = new Point(pixel.x + dx, pixel.y + dy);
-                points.add(new Object[] {getDate(moved), getPrice(moved)});
+                points.add(moveDrawingPoint(originalPoints.get(i), moved));
             }
             trendLine.setWavePoints(points);
         } else {
-            trendLine.setDate1(this.getDate(n1));
-            trendLine.setPrice1(this.getPrice(n1));
-            trendLine.setDate2(this.getDate(n2));
-            trendLine.setPrice2(this.getPrice(n2));
+            Object[] first = moveDrawingPoint(getLineDataPoint(channelLine, 0),
+                    new Point(p1.x + dx, p1.y + dy));
+            Object[] second = moveDrawingPoint(getLineDataPoint(channelLine, 1),
+                    new Point(p2.x + dx, p2.y + dy));
+            trendLine.setDate1((String) first[0]);
+            trendLine.setPrice1((Float) first[1]);
+            trendLine.setXOffset(0, (Float) first[2]);
+            trendLine.setDate2((String) second[0]);
+            trendLine.setPrice2((Float) second[1]);
+            trendLine.setXOffset(1, (Float) second[2]);
         }
         trendLine.setOffset(channelLine.getOffset());
         activity.saveTrendLine(trendLine);
     }
 
     private void saveChannelOffset() {
-        Point p1 = this.getVirtualPoint(channelLine.getDate1(), channelLine.getPrice1());
-        if (p1 == null || Math.abs(channelOffsetPx) < 10
-                || (downPoint != null && currentPoint != null
-                && this.getDistance(downPoint, currentPoint) < TAP_SLOP_PX)) {
+        Point p1 = this.getLinePoint(channelLine, 0);
+        if (p1 == null || channelOffsetPx == channelStartOffsetPx) {
             return;
         }
         TrendLine trendLine = new TrendLine();
@@ -956,6 +1006,7 @@ public class StickView extends View {
         trendLine.setPrice1(channelLine.getPrice1());
         trendLine.setDate2(channelLine.getDate2());
         trendLine.setPrice2(channelLine.getPrice2());
+        trendLine.setXOffsets(channelLine.getXOffsets());
         trendLine.setOffset(this.getPrice(new Point(0, Math.round(p1.y + channelOffsetPx)))
                 - channelLine.getPrice1());
         activity.saveTrendLine(trendLine);
@@ -976,9 +1027,10 @@ public class StickView extends View {
             if (trendLine.getId() != selectedLineId) {
                 continue;
             }
-            Point startPoint = this.getVirtualPoint(trendLine.getDate1(), trendLine.getPrice1());
-            Point endPoint = this.getVirtualPoint(trendLine.getDate2(), trendLine.getPrice2());
-            if (isWaveType(trendLine.getType())) {
+            Point startPoint = this.getLinePoint(trendLine, 0);
+            Point endPoint = this.getLinePoint(trendLine, 1);
+            if (isWaveType(trendLine.getType())
+                    || trendLine.getType() == TrendLine.TYPE_CIRCLE) {
                 continue;
             }
             if (trendLine.getType() == TrendLine.TYPE_VERTICAL && startPoint != null) {
@@ -996,7 +1048,8 @@ public class StickView extends View {
                 float[] prices = {trendLine.getPrice1(), trendLine.getPrice2()};
                 for (int a = 0; a < 2; a++) {
                     for (int b = 0; b < 2; b++) {
-                        Point corner = this.getVirtualPoint(dates[a], prices[b]);
+                        Point corner = this.getVirtualPoint(dates[a], prices[b],
+                                trendLine.getXOffset(a));
                         if (corner == null) {
                             continue;
                         }
@@ -1046,12 +1099,16 @@ public class StickView extends View {
             boolean dragPrice2 = k % 2 == 1;
             String movedDate = dragDate2 ? best.getDate2() : best.getDate1();
             String fixedDate = dragDate2 ? best.getDate1() : best.getDate2();
+            float movedOffset = best.getXOffset(dragDate2 ? 1 : 0);
+            float fixedOffset = best.getXOffset(dragDate2 ? 0 : 1);
             float movedPrice = dragPrice2 ? best.getPrice2() : best.getPrice1();
             float fixedPrice = dragPrice2 ? best.getPrice1() : best.getPrice2();
             best.setDate1(fixedDate);
             best.setPrice1(fixedPrice);
             best.setDate2(movedDate);
             best.setPrice2(movedPrice);
+            best.setXOffset(0, fixedOffset);
+            best.setXOffset(1, movedOffset);
             bestPoint = 2;
         }
         best.setEidtPoint(bestPoint);
@@ -1069,16 +1126,13 @@ public class StickView extends View {
                 ? editLine.getType() == TrendLine.TYPE_HORIZONTAL
                 : activity.getTrendLineType() == TrendLine.TYPE_HORIZONTAL;
         // 水平线需要设置到任意价格，不吸附到K线价格
-        if (horizontal || stickList == null || stickList.isEmpty()) {
+        if (horizontal || !activity.isTrendSnapEnabled()
+                || stickList == null || stickList.isEmpty()) {
             return point;
         }
         StickInfo stick = this.getRelatedStick(point.x);
         if (stick == null) {
             return point;
-        }
-        // 线以K线日期保存，吸附关闭时X也对齐K线中心，避免松手后重绘位置跳动；价格保持自由
-        if (!activity.isTrendSnapEnabled()) {
-            return new Point(stick.getLineRect().centerX(), point.y);
         }
         float[] prices = {stick.getOpen(), stick.getHigh(), stick.getLow(), stick.getClose()};
         int bestY = point.y;
@@ -1099,8 +1153,8 @@ public class StickView extends View {
 
     /* 线的实际绘制端点：射线向第二点方向延伸，水平线横跨整个画面 */
     private float[] getLineEnds(TrendLine trendLine) {
-        Point p1 = this.getVirtualPoint(trendLine.getDate1(), trendLine.getPrice1());
-        Point p2 = this.getVirtualPoint(trendLine.getDate2(), trendLine.getPrice2());
+        Point p1 = this.getLinePoint(trendLine, 0);
+        Point p2 = this.getLinePoint(trendLine, 1);
         if (p1 == null || p2 == null) {
             return null;
         }
@@ -1140,11 +1194,11 @@ public class StickView extends View {
         }
     }
 
-    /* 放大镜只用于波浪、通道、射线、斐波、箱体 */
+    /* 放大镜用于可拖动定位的画线 */
     private boolean isLoupeType(int type) {
         return type == TrendLine.TYPE_WAVE || type == TrendLine.TYPE_CHANNEL
                 || type == TrendLine.TYPE_RAY || type == TrendLine.TYPE_FIBONACCI
-                || type == TrendLine.TYPE_BOX;
+                || type == TrendLine.TYPE_BOX || type == TrendLine.TYPE_CIRCLE;
     }
 
     private float loupeRadius() {
@@ -1177,7 +1231,13 @@ public class StickView extends View {
                 <= 4 * getResources().getDisplayMetrics().density) {
             return;
         }
-        loupeFocus = grabbed(point);
+        if (type == TrendLine.TYPE_CIRCLE && channelLine != null && downPoint != null) {
+            Point center = getLinePoint(channelLine, 0);
+            loupeFocus = center == null ? point : new Point(
+                    center.x + point.x - downPoint.x, center.y + point.y - downPoint.y);
+        } else {
+            loupeFocus = type == TrendLine.TYPE_CIRCLE ? snap(point) : grabbed(point);
+        }
         float dx = point.x - loupeCenterX();
         float dy = point.y - loupeCenterY();
         float reach = loupeRadius() + 12 * getResources().getDisplayMetrics().density;
@@ -1789,31 +1849,48 @@ public class StickView extends View {
             price1 = this.getPrice(downPoint);
             date2 = this.getDate(currentPoint);
             price2 = this.getPrice(currentPoint);
+            trendLine.setXOffset(0, this.getDrawingXOffset(downPoint, date1));
+            trendLine.setXOffset(1, this.getDrawingXOffset(currentPoint, date2));
         } else {
             trendLine.setId(editLine.getId());
             trendLine.setType(editLine.getType());
             trendLine.setColor(editLine.getColor());
+            trendLine.setXOffsets(editLine.getXOffsets());
+            Object[] moved = activity.isTrendSnapEnabled()
+                    && editLine.getType() != TrendLine.TYPE_HORIZONTAL
+                    ? getDrawingPoint(currentPoint)
+                    : moveDrawingPoint(
+                            getLineDataPoint(editLine, editLine.getEidtPoint() == 1 ? 0 : 1),
+                            currentPoint);
             if (editLine.getEidtPoint() == 1) {
-                date1 = this.getDate(currentPoint);
-                price1 = this.getPrice(currentPoint);
+                date1 = (String) moved[0];
+                price1 = (Float) moved[1];
+                trendLine.setXOffset(0, (Float) moved[2]);
                 date2 = editLine.getDate2();
                 price2 = editLine.getPrice2();
             } else {
                 date1 = editLine.getDate1();
                 price1 = editLine.getPrice1();
-                date2 = this.getDate(currentPoint);
-                price2 = this.getPrice(currentPoint);
+                date2 = (String) moved[0];
+                price2 = (Float) moved[1];
+                trendLine.setXOffset(1, (Float) moved[2]);
             }
         }
         if (trendLine.getType() == TrendLine.TYPE_HORIZONTAL) {
-            float price = this.getPrice(currentPoint);
+            float price = editLine == null ? this.getPrice(currentPoint)
+                    : editLine.getEidtPoint() == 1 ? price1 : price2;
             price1 = price;
             price2 = price;
-        } else if (trendLine.getType() == TrendLine.TYPE_VERTICAL) {
-            String date = this.getDate(currentPoint);
-            float price = this.getPrice(currentPoint);
+        } else if (trendLine.getType() == TrendLine.TYPE_VERTICAL
+                || trendLine.getType() == TrendLine.TYPE_CIRCLE) {
+            String date = editLine == null ? this.getDate(currentPoint) : date1;
+            float price = editLine == null ? this.getPrice(currentPoint) : price1;
             date1 = date;
             date2 = date;
+            float xOffset = editLine == null ? this.getDrawingXOffset(currentPoint, date)
+                    : trendLine.getXOffset(0);
+            trendLine.setXOffset(0, xOffset);
+            trendLine.setXOffset(1, xOffset);
             price1 = price;
             price2 = price;
         }
@@ -1825,7 +1902,7 @@ public class StickView extends View {
             // 新通道线先只画基准线，平行线之后从线中间拖出
             trendLine.setOffset(editLine != null ? editLine.getOffset() : 0f);
         }
-        if (editLine == null) {
+        if (editLine == null && trendLine.getType() != TrendLine.TYPE_CIRCLE) {
             saveAndSelectNewLine(trendLine);
         } else {
             activity.saveTrendLine(trendLine);
@@ -1839,6 +1916,47 @@ public class StickView extends View {
             return stick.getDate();
         }
         return extrapolateDate(point.x, maxStickCount);
+    }
+
+    private float getDrawingXOffset(Point point, String date) {
+        int x = getX(date);
+        if (x == NO_X) {
+            throw new IllegalStateException("Cannot locate drawing date: " + date);
+        }
+        return DrawingXPosition.offset(point.x, x, comnInfo.getStickWidth());
+    }
+
+    private Object[] getDrawingPoint(Point point) {
+        String date = getDate(point);
+        return new Object[] {date, getPrice(point), getDrawingXOffset(point, date)};
+    }
+
+    private Object[] getLineDataPoint(TrendLine line, int index) {
+        return index == 0
+                ? new Object[] {line.getDate1(), line.getPrice1(), line.getXOffset(0)}
+                : new Object[] {line.getDate2(), line.getPrice2(), line.getXOffset(1)};
+    }
+
+    private Object[] moveDrawingPoint(Object[] original, Point target) {
+        String oldDate = (String) original[0];
+        float oldPrice = (Float) original[1];
+        float oldOffset = (Float) original[2];
+        Point start = getVirtualPoint(oldDate, oldPrice, oldOffset);
+        if (start == null) {
+            throw new IllegalStateException("Cannot locate drawing date: " + oldDate);
+        }
+        int dx = target.x - start.x;
+        int dy = target.y - start.y;
+        String date = dx == 0 ? oldDate : getDate(target);
+        int oldCandleX = getX(oldDate);
+        int newCandleX = getX(date);
+        if (newCandleX == NO_X) {
+            throw new IllegalStateException("Cannot locate drawing date: " + date);
+        }
+        float offset = DrawingXPosition.movedOffset(oldOffset, oldCandleX, newCandleX,
+                dx, comnInfo.getStickWidth());
+        float price = dy == 0 ? oldPrice : oldPrice + (getPrice(target) - getPrice(start));
+        return new Object[] {date, price, offset};
     }
 
     /* 画面外（右侧空白、左侧屏幕外）的X坐标换算成日期，与getX互为逆运算 */
@@ -1896,8 +2014,8 @@ public class StickView extends View {
             if (dragging && editLine != null) {
                 continue;
             }
-            Point p1 = this.getVirtualPoint(trendLine.getDate1(), trendLine.getPrice1());
-            Point p2 = this.getVirtualPoint(trendLine.getDate2(), trendLine.getPrice2());
+            Point p1 = this.getLinePoint(trendLine, 0);
+            Point p2 = this.getLinePoint(trendLine, 1);
             if (p1 == null || p2 == null) {
                 continue;
             }
@@ -1948,6 +2066,9 @@ public class StickView extends View {
             if (selected == null) {
                 return;
             }
+            if (selected.getType() == TrendLine.TYPE_CIRCLE) {
+                return;
+            }
             List<Point> points = new ArrayList<>();
             if (isWaveType(selected.getType())) {
                 List<Point> wavePoints = getWavePixels(selected.getWavePoints());
@@ -1965,8 +2086,8 @@ public class StickView extends View {
                     }
                 }
             } else {
-                Point p1 = getVirtualPoint(selected.getDate1(), selected.getPrice1());
-                Point p2 = getVirtualPoint(selected.getDate2(), selected.getPrice2());
+                Point p1 = getLinePoint(selected, 0);
+                Point p2 = getLinePoint(selected, 1);
                 if (p1 == null || p2 == null) {
                     return;
                 }
@@ -2052,6 +2173,16 @@ public class StickView extends View {
                     this.getDate(new Point(Math.round(x2), Math.round(y2))));
             return;
         }
+        if (type == TrendLine.TYPE_CIRCLE) {
+            Paint.Style style = paint.getStyle();
+            float strokeWidth = paint.getStrokeWidth();
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Const.CHART_LINE_WIDTH);
+            canvas.drawCircle(x2, y2, CIRCLE_RADIUS_PX, paint);
+            paint.setStrokeWidth(strokeWidth);
+            paint.setStyle(style);
+            return;
+        }
         if (type == TrendLine.TYPE_FIBONACCI) {
             this.drawFibonacci(canvas, paint, x1, y1, x2, y2);
             return;
@@ -2072,6 +2203,12 @@ public class StickView extends View {
         }
         if (type == TrendLine.TYPE_CHANNEL) {
             canvas.drawLine(x1, y1 + offsetPx, x2, y2 + offsetPx, paint);
+            if (offsetPx != 0) {
+                Paint midline = new Paint(paint);
+                midline.setStyle(Paint.Style.STROKE);
+                midline.setPathEffect(new DashPathEffect(new float[] {10, 8}, 0));
+                canvas.drawLine(x1, y1 + offsetPx / 2f, x2, y2 + offsetPx / 2f, midline);
+            }
         }
     }
 
@@ -2304,12 +2441,19 @@ public class StickView extends View {
     }
 
     /* 表示时,MACD区域内画线也可以表示 */
-    private Point getVirtualPoint(String date, float price) {
+    private Point getLinePoint(TrendLine line, int index) {
+        return index == 0
+                ? getVirtualPoint(line.getDate1(), line.getPrice1(), line.getXOffset(0))
+                : getVirtualPoint(line.getDate2(), line.getPrice2(), line.getXOffset(1));
+    }
+
+    private Point getVirtualPoint(String date, float price, float offset) {
         int x = this.getX(date);
         if (x == NO_X) {
             return null;
         }
-        return new Point(x, stickList.get(0).getYPoint(price));
+        return new Point(DrawingXPosition.x(x, comnInfo.getStickWidth(), offset),
+                stickList.get(0).getYPoint(price));
     }
 
     /* 单击事件，由Activity转发事件 */

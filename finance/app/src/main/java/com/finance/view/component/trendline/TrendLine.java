@@ -29,9 +29,45 @@ public class TrendLine {
     public static final int TYPE_BOX = 5;
     public static final int TYPE_WAVE = 6;
     public static final int TYPE_VERTICAL = 7;
+    public static final int TYPE_CIRCLE = 8;
 
     /* 五浪：第3~23个点，格式 date|price;date|price（第1、2个点在date1/price1、date2/price2） */
     private String extraPoints = "";
+    /* 各端点相对日期对应K线中心的偏移，以K线间距为单位；旧数据为空时为零 */
+    private String xOffsets = "";
+
+    public String getXOffsets() {
+        return xOffsets;
+    }
+
+    public void setXOffsets(String xOffsets) {
+        this.xOffsets = xOffsets == null ? "" : xOffsets;
+    }
+
+    public float getXOffset(int index) {
+        String[] offsets = xOffsets.split(";", -1);
+        if (index >= offsets.length || offsets[index].isEmpty()) {
+            return 0f;
+        }
+        return Float.parseFloat(offsets[index]);
+    }
+
+    public void setXOffset(int index, float offset) {
+        String[] old = xOffsets.split(";", -1);
+        StringBuilder builder = new StringBuilder();
+        int size = Math.max(old.length, index + 1);
+        for (int i = 0; i < size; i++) {
+            if (i > 0) {
+                builder.append(';');
+            }
+            if (i == index) {
+                builder.append(offset);
+            } else if (i < old.length) {
+                builder.append(old[i]);
+            }
+        }
+        xOffsets = builder.toString();
+    }
 
     public String getExtraPoints() {
         return extraPoints;
@@ -41,25 +77,32 @@ public class TrendLine {
         this.extraPoints = extraPoints == null ? "" : extraPoints;
     }
 
-    /* 五浪全部端点，每个元素为 {日期, 价格} */
+    /* 五浪全部端点，每个元素为 {日期, 价格, 横向偏移} */
     public java.util.List<Object[]> getWavePoints() {
         java.util.List<Object[]> points = new java.util.ArrayList<>();
-        points.add(new Object[] {date1, price1});
-        points.add(new Object[] {date2, price2});
+        points.add(new Object[] {date1, price1, getXOffset(0)});
+        points.add(new Object[] {date2, price2, getXOffset(1)});
         for (String item : extraPoints.split(";")) {
             String[] parts = item.split("\\|");
             if (parts.length == 2) {
+                float price;
                 try {
-                    points.add(new Object[] {parts[0], Float.parseFloat(parts[1])});
+                    price = Float.parseFloat(parts[1]);
                 } catch (NumberFormatException ignored) {
                     // 忽略损坏的数据
+                    continue;
                 }
+                points.add(new Object[] {parts[0], price, getXOffset(points.size())});
             }
         }
         return points;
     }
 
     public void setWavePoints(java.util.List<Object[]> points) {
+        xOffsets = "";
+        for (int i = 0; i < points.size(); i++) {
+            setXOffset(i, points.get(i).length > 2 ? (Float) points.get(i)[2] : 0f);
+        }
         date1 = (String) points.get(0)[0];
         price1 = (Float) points.get(0)[1];
         date2 = (String) points.get(1)[0];

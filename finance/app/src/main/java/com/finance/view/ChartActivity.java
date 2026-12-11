@@ -232,7 +232,12 @@ public class ChartActivity extends FragmentActivity implements Observer,
     private boolean isEidtMode;
     // 画线工具：线型、颜色、吸附
     private static final String[] TREND_TYPE_LABELS =
-            {"线段", "射线", "水平", "通道", "斐波", "箱体", "波浪", "垂直"};
+            {"线段", "射线", "水平", "通道", "斐波", "箱体", "波浪", "垂直", "圆圈"};
+    private static final int[] TREND_TOOL_TYPES = {
+            TrendLine.TYPE_CIRCLE, TrendLine.TYPE_SEGMENT, TrendLine.TYPE_RAY,
+            TrendLine.TYPE_HORIZONTAL, TrendLine.TYPE_CHANNEL, TrendLine.TYPE_FIBONACCI,
+            TrendLine.TYPE_BOX, TrendLine.TYPE_WAVE, TrendLine.TYPE_VERTICAL
+    };
     /* 正在绘制的五浪端点 {日期, 价格}，满23个点（22浪）后保存 */
     private final List<Object[]> waveDraft = new ArrayList<>();
 
@@ -752,6 +757,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
             trendLine.setColor((Integer) data[8]);
             trendLine.setOffset((float) data[9]);
             trendLine.setExtraPoints((String) data[10]);
+            trendLine.setXOffsets((String) data[11]);
             trendLines.add(trendLine);
         }
         return trendLines;
@@ -2038,7 +2044,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
                 }
                 if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
                     priceLimitTouchGesture = isCryptoSymbol() && stickView.isPriceLimitHit(event)
-                            && !stickView.isSelectedWavePointHit(ajustPoint(event));
+                            && !stickView.isSelectedWavePointHit(ajustPoint(event))
+                            && !stickView.isUnselectedCircleHit(ajustPoint(event));
                 }
                 if (priceLimitTouchGesture) {
                     ges.onTouchEvent(event);
@@ -2296,7 +2303,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
             return true;
         }
         if (isCryptoSymbol() && stickView.isPriceLimitHit(e)
-                && (!isEidtMode || !stickView.isSelectedWavePointHit(ajustPoint(e)))) {
+                && (!isEidtMode || (!stickView.isSelectedWavePointHit(ajustPoint(e))
+                && !stickView.isUnselectedCircleHit(ajustPoint(e))))) {
             priceAxisInverted = !priceAxisInverted;
             showUI();
             return true;
@@ -2503,9 +2511,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         if (trendToolContainer == null) {
             trendToolContainer = new LinearLayout(this);
             trendToolContainer.setOrientation(LinearLayout.VERTICAL);
-            // 线段已从画线工具中去掉（已保存的线段仍可显示和编辑），按钮从射线开始
-            for (int i = TrendLine.TYPE_RAY; i < TREND_TYPE_LABELS.length; i++) {
-                final int type = i;
+            for (int type : TREND_TOOL_TYPES) {
                 TextView button = createToolButton();
                 button.setOnClickListener(v -> {
                     trendLineType = type;
@@ -2513,7 +2519,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
                     updateTrendToolButtons();
                 });
                 trendTypeButtons.add(button);
-                // 后加入的在上方：从上到下为 垂直、波浪、箱体、斐波、通道、水平、射线
                 trendToolContainer.addView(button, 0);
             }
             trendColorButton = createToolButton();
@@ -2545,10 +2550,14 @@ public class ChartActivity extends FragmentActivity implements Observer,
         List<TextView> buttons = new ArrayList<>(trendTypeButtons);
         buttons.add(trendColorButton);
         buttons.add(trendEraserButton);
+        toolButtonHeight = Math.min(toolButtonHeight,
+                Math.max(1, (int) editButtonContainer.getY() / buttons.size()));
         for (TextView button : buttons) {
             LinearLayout.LayoutParams params =
                     new LinearLayout.LayoutParams(buttonWidth, toolButtonHeight);
             button.setLayoutParams(params);
+            button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                    Math.min(16 * density, toolButtonHeight * 0.75f));
         }
         // 在编辑按钮正上方向上展开
         int toolHeight = buttons.size() * (toolButtonHeight + toolGap);
@@ -2570,7 +2579,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
     private void updateTrendToolButtons() {
         for (int i = 0; i < trendTypeButtons.size(); i++) {
             TextView button = trendTypeButtons.get(i);
-            int type = i + TrendLine.TYPE_RAY;
+            int type = TREND_TOOL_TYPES[i];
             button.setText(TREND_TYPE_LABELS[type]);
             button.setTextColor(type == trendLineType
                     ? Color.rgb(66, 165, 245) : Color.WHITE);
