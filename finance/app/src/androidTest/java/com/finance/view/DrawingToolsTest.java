@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.finance.common.Const;
 import com.finance.controller.Controller;
+import com.finance.view.component.MacdView;
 import com.finance.view.component.StickView;
 import com.finance.view.component.stick.ComnInfo;
 import com.finance.view.component.stick.StickInfo;
@@ -442,6 +443,50 @@ public class DrawingToolsTest {
                     throw new AssertionError(e);
                 } finally {
                     activity.setStickWidth(oldWidth);
+                }
+            });
+        }
+    }
+
+    @Test
+    public void distantRayRendersAcrossCandleAndKdjViews() {
+        try (ActivityScenario<ChartActivity> scenario = ActivityScenario.launch(ChartActivity.class)) {
+            scenario.onActivity(activity -> {
+                try {
+                    ComnInfo info = new ComnInfo(activity);
+                    StickView view = new StickView(activity);
+                    view.layout(0, 0, 220, 150);
+                    field(view, "comnInfo").set(view, info);
+                    Method draw = StickView.class.getDeclaredMethod("drawLineShape",
+                            Canvas.class, Paint.class, float.class, float.class,
+                            float.class, float.class, int.class, float.class);
+                    draw.setAccessible(true);
+                    Bitmap bitmap = Bitmap.createBitmap(220, 150, Bitmap.Config.ARGB_8888);
+                    Canvas canvas = new Canvas(bitmap);
+                    Paint paint = new Paint();
+                    paint.setColor(Color.WHITE);
+                    paint.setStrokeWidth(1);
+                    float start = 100 - 3f * (info.getScreenWidth() + info.getStickHeight());
+                    draw.invoke(view, canvas, paint, start, 75f, start + 10, 75f,
+                            TrendLine.TYPE_RAY, 0f);
+                    assertEquals(Color.WHITE, bitmap.getPixel(200, 75));
+
+                    bitmap.eraseColor(Color.TRANSPARENT);
+                    draw.invoke(view, canvas, paint, start, 75f, start - 10, 75f,
+                            TrendLine.TYPE_RAY, 0f);
+                    assertEquals(Color.TRANSPARENT, bitmap.getPixel(200, 75));
+
+                    MacdView macd = new MacdView(activity);
+                    macd.layout(0, 0, 220, 150);
+                    Method drawKdj = MacdView.class.getDeclaredMethod("drawKdjShape",
+                            Canvas.class, int.class, int.class, Point.class, Point.class,
+                            float.class);
+                    drawKdj.setAccessible(true);
+                    drawKdj.invoke(macd, canvas, TrendLine.TYPE_RAY, Color.WHITE,
+                            new Point(-30000, 75), new Point(-29990, 75), 0f);
+                    assertEquals(Color.WHITE, bitmap.getPixel(200, 75));
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
                 }
             });
         }

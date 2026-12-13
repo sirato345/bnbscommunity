@@ -70,11 +70,11 @@ public class RayEndpointRotationTest {
             ray.setPrice2(55);
             view.setData(info, sticks, Collections.singletonList(ray), null);
 
-            Method virtualPoint = StickView.class.getDeclaredMethod(
-                    "getVirtualPoint", String.class, float.class);
-            virtualPoint.setAccessible(true);
-            Point start = (Point) virtualPoint.invoke(view, ray.getDate1(), ray.getPrice1());
-            Point end = (Point) virtualPoint.invoke(view, ray.getDate2(), ray.getPrice2());
+            Method linePoint = StickView.class.getDeclaredMethod(
+                    "getLinePoint", TrendLine.class, int.class);
+            linePoint.setAccessible(true);
+            Point start = (Point) linePoint.invoke(view, ray, 0);
+            Point end = (Point) linePoint.invoke(view, ray, 1);
             assertNotNull(start);
             assertNotNull(end);
             Point middle = new Point((start.x + end.x) / 2, (start.y + end.y) / 2);

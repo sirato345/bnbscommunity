@@ -28,6 +28,7 @@ import com.finance.view.component.stick.PriceAxisPan;
 import com.finance.view.component.stick.SharinganShape;
 import com.finance.view.component.stick.StickInfo;
 import com.finance.view.component.stick.TdSequentialCalculator;
+import com.finance.view.component.trendline.RayGeometry;
 import com.finance.view.component.trendline.TrendLine;
 
 import java.text.DecimalFormat;
@@ -868,6 +869,9 @@ public class StickView extends View {
                     Math.min(this.pointToLine(l, t, l, b, point.x, point.y),
                             this.pointToLine(r, t, r, b, point.x, point.y)));
         }
+        if (trendLine.getType() == TrendLine.TYPE_RAY) {
+            return RayGeometry.distanceToRay(p1.x, p1.y, p2.x, p2.y, point.x, point.y);
+        }
         double distance = this.pointToLine(p1.x, p1.y, p2.x, p2.y, point.x, point.y);
         if (trendLine.getType() == TrendLine.TYPE_CHANNEL) {
             int offsetPx = Math.round(this.getChannelOffsetPx(trendLine));
@@ -1169,14 +1173,10 @@ public class StickView extends View {
             return new float[] {0, y1, comnInfo.getScreenWidth(), y1};
         }
         if (type == TrendLine.TYPE_RAY) {
-            float dx = x2 - x1;
-            float dy = y2 - y1;
-            float length = (float) Math.sqrt(dx * dx + dy * dy);
-            if (length < 1) {
-                return new float[] {x1, y1, x2, y2};
-            }
-            float k = 3f * (comnInfo.getScreenWidth() + comnInfo.getStickHeight()) / length;
-            return new float[] {x1, y1, x1 + dx * k, y1 + dy * k};
+            float[] end = RayGeometry.end(x1, y1, x2, y2,
+                    Math.max(getWidth(), comnInfo.getScreenWidth()),
+                    Math.max(getHeight(), comnInfo.getStickHeight()));
+            return new float[] {x1, y1, end[0], end[1]};
         }
         return new float[] {x1, y1, x2, y2};
     }

@@ -261,6 +261,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
     public boolean isAvg200Disp = true;
     public boolean isAvg350Disp = true;
     public boolean isSarDisp;
+    private boolean sarVisibilityOverridden;
     // TD Sequential 默认显示
     public boolean isTdDisp = true;
     // 眼睛图标：隐藏所有画线和均线
@@ -321,6 +322,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
                 this.isFearGreedSarDisp = !this.isFearGreedSarDisp;
             } else {
                 this.isSarDisp = !this.isSarDisp;
+                this.sarVisibilityOverridden = true;
             }
         } else if (row == StickView.BOLL_CONTROL) {
             if (isFearGreedSymbol()) {
@@ -1364,6 +1366,12 @@ public class ChartActivity extends FragmentActivity implements Observer,
         return intradayInterval;
     }
 
+    private void updateDefaultSarVisibility() {
+        if (!sarVisibilityOverridden) {
+            isSarDisp = "1h".equals(intradayInterval) || "4h".equals(intradayInterval);
+        }
+    }
+
     public void selectBinanceInterval(String interval) {
         if (!isCryptoSymbol()
                 || !("5m".equals(interval) || "15m".equals(interval)
@@ -1374,6 +1382,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
             pricePan = 0f;
         }
         intradayInterval = interval;
+        updateDefaultSarVisibility();
         intradayGeneration++;
         intradayRecords.clear();
         candleDatesKey = null;
@@ -1405,6 +1414,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         }
         clearIntradaySelection();
         timeFrame = selectedTimeframe;
+        updateDefaultSarVisibility();
         setOffset(0);
         showUI();
         requestMarketData();
@@ -1604,6 +1614,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
                     clearIntradaySelection();
                     this.timeFrame = selectedTimeFrame;
                 }
+                updateDefaultSarVisibility();
                 // タイムフレーム切替によりスクロールをリセット
                 this.setOffset(0);
             } else if (result instanceof  Const.Symbol) {
@@ -1669,6 +1680,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
             timeFrame = Const.TimeFrame.d.toString();
         }
         symbol = newSymbol;
+        updateDefaultSarVisibility();
         setOffset(0);
     }
 
@@ -1733,6 +1745,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         outState.putBoolean("Avg200Disp", this.isAvg200Disp);
         outState.putBoolean("Avg350Disp", this.isAvg350Disp);
         outState.putBoolean("SarDisp", this.isSarDisp);
+        outState.putBoolean("SarVisibilityOverridden", this.sarVisibilityOverridden);
         outState.putBoolean("TdDisp", this.isTdDisp);
         outState.putBoolean("HideOverlays", this.hideOverlays);
         outState.putBoolean("BollDisp", this.isBollDisp);
@@ -1762,6 +1775,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
         this.isAvg200Disp = savedInstanceState.getBoolean("Avg200Disp", true);
         this.isAvg350Disp = savedInstanceState.getBoolean("Avg350Disp", true);
         this.isSarDisp = savedInstanceState.getBoolean("SarDisp");
+        this.sarVisibilityOverridden = savedInstanceState.getBoolean(
+                "SarVisibilityOverridden", savedInstanceState.containsKey("SarDisp"));
         this.isTdDisp = savedInstanceState.getBoolean("TdDisp", true);
         this.hideOverlays = savedInstanceState.getBoolean("HideOverlays");
         this.isBollDisp = savedInstanceState.getBoolean("BollDisp");

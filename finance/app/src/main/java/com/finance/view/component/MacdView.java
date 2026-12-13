@@ -35,6 +35,7 @@ import com.finance.view.component.macd.SignalLight;
 import com.finance.view.component.stick.ComnInfo;
 import com.finance.view.component.stick.LineSelectionGesture;
 import com.finance.view.component.stick.StickInfo;
+import com.finance.view.component.trendline.RayGeometry;
 import com.finance.view.component.trendline.TrendLine;
 
 import java.text.DecimalFormat;
@@ -1986,20 +1987,16 @@ public class MacdView  extends View {
         if (line.getType() == TrendLine.TYPE_HORIZONTAL) {
             return Math.abs(y - p1.y);
         }
-        Point end = line.getType() == TrendLine.TYPE_RAY ? rayEnd(p1, p2) : p2;
-        return distanceToSegment(x, y, p1.x, p1.y, end.x, end.y);
+        if (line.getType() == TrendLine.TYPE_RAY) {
+            return RayGeometry.distanceToRay(p1.x, p1.y, p2.x, p2.y, x, y);
+        }
+        return distanceToSegment(x, y, p1.x, p1.y, p2.x, p2.y);
     }
 
-    /* 射线从起点经过第二点延伸到很远处（超出部分由画布裁剪） */
+    /* 射线从起点经过第二点延伸到屏幕外 */
     private Point rayEnd(Point p1, Point p2) {
-        double dx = p2.x - p1.x;
-        double dy = p2.y - p1.y;
-        double length = Math.hypot(dx, dy);
-        if (length == 0) {
-            return p2;
-        }
-        double scale = 20000 / length;
-        return new Point((int) (p1.x + dx * scale), (int) (p1.y + dy * scale));
+        float[] end = RayGeometry.end(p1.x, p1.y, p2.x, p2.y, getWidth(), getHeight());
+        return new Point(Math.round(end[0]), Math.round(end[1]));
     }
 
     private TrendLine findKdjEditLine(float x, float y) {
