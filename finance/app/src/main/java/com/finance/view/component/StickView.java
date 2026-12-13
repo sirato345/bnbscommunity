@@ -1706,8 +1706,7 @@ public class StickView extends View {
         float radius = size * 0.46f;
         float centerX = left + size / 2;
         // 图标底部离底边留出一点距离，不压到底部线
-        float centerY = baseline + textPaint.descent()
-                - 1.5f * getResources().getDisplayMetrics().density - radius;
+        float centerY = eyeCenterY(textPaint, baseline, radius);
         int iris = hidden ? Color.rgb(120, 120, 120) : Color.rgb(230, 20, 20);
         // 只画红色部分：黑色的外圈、叶片、弧线不画，用清除模式挖掉，露出后面的K线
         int layer = canvas.saveLayer(centerX - radius - 2, centerY - radius - 2,
@@ -1723,6 +1722,11 @@ public class StickView extends View {
     /* 写轮眼图标在原有尺寸上放大5% */
     private float eyeIconSize(Paint textPaint) {
         return textPaint.getTextSize() * 1.08f * 1.05f;
+    }
+
+    private float eyeCenterY(Paint textPaint, float baseline, float radius) {
+        return baseline + textPaint.descent()
+                - 1.5f * getResources().getDisplayMetrics().density - radius;
     }
 
     private float indicatorIconTop(Paint textPaint) {
@@ -1801,6 +1805,21 @@ public class StickView extends View {
             return -1;
         }
         return position == EYE_POSITION ? EYE_CONTROL : position - 1;
+    }
+
+    public boolean isBlankIndicatorBand(MotionEvent event) {
+        int[] location = new int[2];
+        getLocationOnScreen(location);
+        float x = event.getRawX() - location[0];
+        float y = event.getRawY() - location[1];
+        if (x < 0 || x >= getWidth() || y < 0 || y >= getHeight()) {
+            return false;
+        }
+        Paint paint = indicatorPaint();
+        indicatorLayout(paint);
+        float radius = eyeIconSize(paint) * 0.46f;
+        float eyeTop = eyeCenterY(paint, indicatorBaseline(paint), radius) - radius;
+        return y >= eyeTop && getIndicatorControlRow(event) < 0;
     }
 
     /* タッチ箇所の価格と日付を描く */

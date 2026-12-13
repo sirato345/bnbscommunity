@@ -126,6 +126,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
     private boolean editIconTouch;
     // 手指按下时命中的均线/SAR/BOLL按钮，轻点抬起时才切换，滑动则取消
     private int pendingIndicatorRow = -1;
+    private boolean downInBlankIndicatorBand;
+    private boolean downOnIndicatorControl;
     private float indicatorDownX;
     private float indicatorDownY;
     private float editIconDownX;
@@ -1833,6 +1835,9 @@ public class ChartActivity extends FragmentActivity implements Observer,
             }
             return;
         }
+        if (!isEidtMode && stickView.getIndicatorControlRow(e) >= 0) {
+            return;
+        }
         if (mCurrentMotionX == 0 ||
                 mCurrentMotionY == 0 ||
                 Math.abs(mCurrentMotionX - mLastMotionX) > 10 ||
@@ -1994,6 +1999,11 @@ public class ChartActivity extends FragmentActivity implements Observer,
     /* 触摸 */
     public boolean onTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            downInBlankIndicatorBand = !isEidtMode && isBlankIndicatorBand(event);
+            downOnIndicatorControl = !isEidtMode
+                    && stickView.getIndicatorControlRow(event) >= 0;
+        }
         if (action == MotionEvent.ACTION_DOWN && !isLongPress
                 && macdView.isFearGreedGaugeHit(event)) {
             fearGreedGaugeGesture = true;
@@ -2249,10 +2259,9 @@ public class ChartActivity extends FragmentActivity implements Observer,
                             break;
                     }
                 }
-                // 标题点击：手指按下的瞬间就弹出菜单
+                // 由Activity处理双击,滑动事件
+                ges.onTouchEvent(event);
                 if(!isDispOperate) {
-                    // 由Activity处理双击,滑动事件
-                    ges.onTouchEvent(event);
                     // 由View处理滑动事件
                     if (!cryptoTimeframeControlGesture) {
                         stickView.onTouchEvent(event);
@@ -2315,6 +2324,10 @@ public class ChartActivity extends FragmentActivity implements Observer,
             if (fearGreedGaugeGesture && macdView.isFearGreedGaugeHit(e)) {
                 toggleFearGreedChart();
             }
+            return true;
+        }
+        if (!isEidtMode && (downInBlankIndicatorBand || downOnIndicatorControl
+                || isBlankIndicatorBand(e) || stickView.getIndicatorControlRow(e) >= 0)) {
             return true;
         }
         if (isCryptoSymbol() && stickView.isPriceLimitHit(e)
@@ -2380,6 +2393,10 @@ public class ChartActivity extends FragmentActivity implements Observer,
         if (isLongPress || isEidtMode) {
             return true;
         }
+        if (isBlankIndicatorBand(e) || stickView.getIndicatorControlRow(e) >= 0
+                || (!isFearGreedSymbol() && stickView.isPriceLimitHit(e))) {
+            return true;
+        }
         if (macdView.isSymbolTitleHit(e)) {
             return true;
         }
@@ -2402,6 +2419,11 @@ public class ChartActivity extends FragmentActivity implements Observer,
         }
         // 后面的事件不再触发，到此终止
         return true;
+    }
+
+    private boolean isBlankIndicatorBand(MotionEvent event) {
+        return stickView.isBlankIndicatorBand(event)
+                && !(isCryptoSymbol() && stickView.isPriceLimitHit(event));
     }
 
     @Override
