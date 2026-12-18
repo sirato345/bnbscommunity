@@ -146,8 +146,11 @@ public class BnbsSellService extends Service {
         String address = sender != null && isValidAddress(sender)
                 ? sender.substring(sender.length() - 5)
                 : context.getString(R.string.bnbs_sender_unavailable);
+        String amountInt = amount == null
+            ? "0"
+            : amount.setScale(0, RoundingMode.HALF_UP).toPlainString();
         return context.getString(R.string.bnbs_sell_message,
-                address, amount.stripTrailingZeros().toPlainString(), price);
+                address, amountInt, price);
     }
 
     private static boolean isValidAddress(@Nullable String address) {
