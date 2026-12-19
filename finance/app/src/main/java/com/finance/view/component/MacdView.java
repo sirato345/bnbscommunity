@@ -57,7 +57,7 @@ import java.util.Set;
  */
 public class MacdView  extends View {
     private static final String[] CRYPTO_TIMEFRAMES = {
-            "5m", "15m", "1h", "4h", "d", "3d", "w", "m", "q", "y"
+            "5m", "15m", "1h", "4h", "d", "3d", "w", "m", "2M", "q", "y"
     };
     private static final String[] STOCK_TIMEFRAMES = {"d", "w", "m", "q", "y"};
     private static final String[] FNG_TIMEFRAMES = {"d", "3d", "w", "m", "y"};
@@ -1196,6 +1196,9 @@ public class MacdView  extends View {
 
     /* 恐慌指数面板显示时，恐慌指数不支持的周期不可选 */
     public boolean isTimeframeEnabled(String timeframe) {
+        if ("2M".equals(timeframe) && !Const.isTwoMonthSymbol(symbol)) {
+            return false;
+        }
         return !isIndicatorPanel() || FearGreedAlignment.supports(timeframe);
     }
 
@@ -1392,6 +1395,8 @@ public class MacdView  extends View {
                 return "1W";
             case "m":
                 return "1M";
+            case "2M":
+                return "2M";
             case "q":
                 return "3M";
             case "y":
@@ -2513,7 +2518,8 @@ public class MacdView  extends View {
         }
         if (activity.isUsIndexSymbol() && (activity.getIndexQuote() == null
                 || activity.isIndexQuoteFailed()
-                || !"Open".equals(activity.getIndexQuote().status(System.currentTimeMillis() / 1000)))) {
+                || !"Open".equals(activity.getIndexQuote().status(System.currentTimeMillis() / 1000,
+                        isIndexSessionOpen(activity.getIndexQuote(), System.currentTimeMillis() / 1000))))) {
             paint.setColor(Color.LTGRAY);
         }
         float density = getResources().getDisplayMetrics().density;
@@ -2530,13 +2536,14 @@ public class MacdView  extends View {
                 label = getResources().getString(R.string.index_quote_error);
             } else if (quote == null) {
                 label = getResources().getString(R.string.index_quote_loading);
-            } else if ("Stale".equals(quote.status(now))) {
+            } else if ("Stale".equals(quote.status(now, isIndexSessionOpen(quote, now)))) {
                 label = getResources().getString(R.string.index_quote_stale);
             } else {
-                boolean marketOpen = quote.isMarketOpen(now);
-                long nextOpen = Const.Symbol.nikkei.toString().equals(symbol)
-                        ? JpMarketSchedule.nextOpen(now) : UsMarketSchedule.nextOpen(now);
-                long seconds = (marketOpen ? quote.marketClose : nextOpen) - now;
+                boolean marketOpen = isIndexSessionOpen(quote, now);
+                boolean japan = Const.Symbol.nikkei.toString().equals(symbol);
+                long nextOpen = japan ? JpMarketSchedule.nextOpen(now) : UsMarketSchedule.nextOpen(now);
+                long close = japan ? quote.marketClose : UsMarketSchedule.sessionClose(now);
+                long seconds = (marketOpen ? close : nextOpen) - now;
                 long minutes = (seconds + 59) / 60;
                 label = getResources().getString(marketOpen ? R.string.index_next_close
                                 : R.string.index_next_open,
@@ -2600,6 +2607,11 @@ public class MacdView  extends View {
         }
     }
 
+    private boolean isIndexSessionOpen(YahooIndexQuote quote, long now) {
+        return Const.Symbol.nikkei.toString().equals(symbol)
+                ? quote.isMarketOpen(now) : UsMarketSchedule.isSessionOpen(now);
+    }
+
     static int extendedPriceColor(Float price, Float close) {
         if (price == null || close == null || !Float.isFinite(price)
                 || !Float.isFinite(close) || price <= 0 || close <= 0) {
@@ -2648,11 +2660,13 @@ public class MacdView  extends View {
         if (Const.Symbol.xrp.toString().equals(symbol)) {
             return xrpPriceFormat.format(close);
         }
-        if (Const.Symbol.bnbs.toString().equals(symbol)) {
+        if (Const.Symbol.bnbs.toString().equals(symbol)
+                || Const.Symbol.ethbtc.toString().equals(symbol)) {
             return bnbsPriceFormat.format(close);
         }
         if (Const.Symbol.btc.toString().equals(symbol)
-                || Const.Symbol.eth.toString().equals(symbol)) {
+                || Const.Symbol.eth.toString().equals(symbol)
+                || Const.Symbol.hype.toString().equals(symbol)) {
             return cryptoPriceFormat.format(close);
         }
         return marketPriceFormat.format(close);
@@ -2669,6 +2683,12 @@ public class MacdView  extends View {
         }
         if (Const.Symbol.eth.toString().equals(symbol)) {
             return replace(getResources().getString(R.string.symbol_eth));
+        }
+        if (Const.Symbol.ethbtc.toString().equals(symbol)) {
+            return replace(getResources().getString(R.string.symbol_ethbtc));
+        }
+        if (Const.Symbol.hype.toString().equals(symbol)) {
+            return replace(getResources().getString(R.string.symbol_hype));
         }
         if (Const.Symbol.xrp.toString().equals(symbol)) {
             return replace(getResources().getString(R.string.symbol_xrp));
@@ -2751,7 +2771,8 @@ public class MacdView  extends View {
         Const.Symbol selectedSymbol = Const.Symbol.valueOf(symbol);
         boolean cryptoMenu = isCryptoMenuSymbol(selectedSymbol);
         Const.Symbol[] symbols = cryptoMenu
-                ? new Const.Symbol[] {Const.Symbol.btc, Const.Symbol.eth, Const.Symbol.xrp,
+                ? new Const.Symbol[] {Const.Symbol.btc, Const.Symbol.eth, Const.Symbol.ethbtc,
+                        Const.Symbol.hype, Const.Symbol.xrp,
                         Const.Symbol.bnbs,
                         Const.Symbol.bmnr, Const.Symbol.mstr, Const.Symbol.fng}
                 : new Const.Symbol[] {Const.Symbol.dow, Const.Symbol.sp500,
@@ -2837,6 +2858,10 @@ public class MacdView  extends View {
                 return getResources().getString(R.string.symbol_btc);
             case eth:
                 return getResources().getString(R.string.symbol_eth);
+            case ethbtc:
+                return getResources().getString(R.string.symbol_ethbtc);
+            case hype:
+                return getResources().getString(R.string.symbol_hype);
             case xrp:
                 return getResources().getString(R.string.symbol_xrp);
             case bnbs:
@@ -2870,6 +2895,7 @@ public class MacdView  extends View {
 
     private boolean isCryptoMenuSymbol(Const.Symbol target) {
         return target == Const.Symbol.btc || target == Const.Symbol.eth
+                || target == Const.Symbol.ethbtc || target == Const.Symbol.hype
                 || target == Const.Symbol.xrp
                 || target == Const.Symbol.bnbs
                 || Const.isBmnrClassSymbol(target.toString()) || target == Const.Symbol.fng;

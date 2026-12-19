@@ -56,6 +56,14 @@ public class NetOperatorYahoo extends Observable {
             new NetConnectorBnbsHistory(this, startTime * 1000L, true).execute();
             return true;
         }
+        if ("hype".equals(symbol)) {
+            if (!hasNetwork()) {
+                notifyError(symbol, Const.MESSAGE_4, true);
+                return false;
+            }
+            new NetConnectorHyperliquid(this, 0L, true).execute();
+            return true;
+        }
         String symbolCode = getSymbolCode(symbol, true);
         if (symbolCode == null) {
             return false;
@@ -83,6 +91,17 @@ public class NetOperatorYahoo extends Observable {
             long startTime = latestDate == null ? 0L
                     : Math.max(0L, toEpochSeconds(latestDate) - SECONDS_PER_DAY);
             new NetConnectorBnbsHistory(this, startTime * 1000L, false).execute();
+            return;
+        }
+        if ("hype".equals(symbol)) {
+            if (!hasNetwork()) {
+                notifyError(symbol, Const.MESSAGE_4);
+                return;
+            }
+            String latestDate = dbOperator.getMaxDBDate(symbol);
+            long startTime = latestDate == null ? 0L
+                    : Math.max(0L, toEpochSeconds(latestDate) - SECONDS_PER_DAY);
+            new NetConnectorHyperliquid(this, startTime * 1000L, false).execute();
             return;
         }
         String symbolCode = getSymbolCode(symbol, false);
@@ -115,6 +134,8 @@ public class NetOperatorYahoo extends Observable {
         switch (symbol) {
             case "btc":
             case "eth":
+            case "ethbtc":
+            case "hype":
             case "xrp":
             case "bnbs":
                 return TimeZone.getTimeZone("UTC");
@@ -238,7 +259,8 @@ public class NetOperatorYahoo extends Observable {
     }
 
     private long[] getMissingCryptoHistoryRange(String symbol, List<String> records) {
-        if (!"btc".equals(symbol) && !"eth".equals(symbol) && !"xrp".equals(symbol)) {
+        if (!"btc".equals(symbol) && !"eth".equals(symbol) && !"xrp".equals(symbol)
+                && !"ethbtc".equals(symbol) && !"hype".equals(symbol)) {
             return null;
         }
 
@@ -283,7 +305,8 @@ public class NetOperatorYahoo extends Observable {
     }
 
     private boolean hasCompleteCryptoHistory(String symbol, List<String> records) {
-        if (!"btc".equals(symbol) && !"eth".equals(symbol) && !"xrp".equals(symbol)) {
+        if (!"btc".equals(symbol) && !"eth".equals(symbol) && !"xrp".equals(symbol)
+                && !"ethbtc".equals(symbol) && !"hype".equals(symbol)) {
             return true;
         }
 

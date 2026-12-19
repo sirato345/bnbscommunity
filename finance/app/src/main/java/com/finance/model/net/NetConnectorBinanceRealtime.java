@@ -12,7 +12,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 
@@ -43,8 +45,16 @@ public class NetConnectorBinanceRealtime
             if ("bnbs".equals(symbol)) {
                 return new Result(BnbsMarketData.currentRecord(interval), null);
             }
+            if ("hype".equals(symbol)) {
+                String klines = NetConnectorHyperliquid.fetchCurrentKlines(interval, 1);
+                String record = parseCurrentCandle(interval, klines);
+                LogWriter.getWriter().printLog("Hyperliquid realtime response received: "
+                        + symbol + " " + interval + " " + record);
+                return new Result(record, null);
+            }
             String request = "https://api.binance.com/api/v3/klines?symbol="
-                    + BinanceSymbol.getPair(symbol) + "&interval=" + interval + "&limit=1";
+                    + BinanceSymbol.getPair(symbol) + "&interval="
+                    + interval + "&limit=1";
             LogWriter.getWriter().printLog("Binance realtime request: " + request);
             connection = (HttpURLConnection)new URL(request).openConnection();
             connection.setRequestProperty("User-Agent",

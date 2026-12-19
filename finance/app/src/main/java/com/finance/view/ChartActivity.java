@@ -268,6 +268,12 @@ public class ChartActivity extends FragmentActivity implements Observer,
     public boolean isTdDisp = true;
     // 眼睛图标：隐藏所有画线和均线
     private boolean hideOverlays;
+    // 指标行的默认显示设置（双击切换），按行号保存
+    private static final String INDICATOR_DEFAULT_PREFS = "indicator_defaults";
+    private static final boolean[] INDICATOR_BUILTIN_DEFAULTS =
+            {false, false, false, true, true, false, false, true};
+    // 双击指标后，屏蔽紧随其后的那次抬起时的单击切换
+    private boolean indicatorDoubleTapped;
     public boolean isBollDisp;
     public boolean isFearGreedSarDisp;
     public boolean isFearGreedBollDisp;
@@ -312,6 +318,54 @@ public class ChartActivity extends FragmentActivity implements Observer,
         return hideOverlays;
     }
 
+    /* 指标的默认显示设置：保存过则用保存值，否则用内置默认值 */
+    public boolean isIndicatorDefaultOn(int row) {
+        return getSharedPreferences(INDICATOR_DEFAULT_PREFS, MODE_PRIVATE)
+                .getBoolean("row_" + row, INDICATOR_BUILTIN_DEFAULTS[row]);
+    }
+
+    /* 双击：切换默认显示设置，并把当前显示同步为默认值 */
+    private void toggleIndicatorDefault(int row) {
+        boolean value = !isIndicatorDefaultOn(row);
+        getSharedPreferences(INDICATOR_DEFAULT_PREFS, MODE_PRIVATE).edit()
+                .putBoolean("row_" + row, value).apply();
+        setIndicatorDisplay(row, value);
+        this.showUI();
+    }
+
+    /* 启动时只应用用户保存过的默认设置，未保存的保持原有的内置逻辑 */
+    private void applyIndicatorDefaults() {
+        for (int row = 0; row <= StickView.TD_CONTROL; row++) {
+            if (getSharedPreferences(INDICATOR_DEFAULT_PREFS, MODE_PRIVATE)
+                    .contains("row_" + row)) {
+                setIndicatorDisplay(row, isIndicatorDefaultOn(row));
+            }
+        }
+    }
+
+    private void setIndicatorDisplay(int row, boolean value) {
+        if (row < StickView.AVERAGE_COUNT) {
+            switch (row) {
+                case 0: isAvg10Disp = value; break;
+                case 1: isAvg20Disp = value; break;
+                case 2: isAvg50Disp = value; break;
+                case 3: isAvg200Disp = value; break;
+                case 4: isAvg350Disp = value; break;
+                default: throw new IllegalArgumentException("Invalid average index: " + row);
+            }
+            fearGreedAverageDisp[row] = value;
+        } else if (row == StickView.SAR_CONTROL) {
+            this.isSarDisp = value;
+            this.sarVisibilityOverridden = true;
+            this.isFearGreedSarDisp = value;
+        } else if (row == StickView.BOLL_CONTROL) {
+            this.isBollDisp = value;
+            this.isFearGreedBollDisp = value;
+        } else if (row == StickView.TD_CONTROL) {
+            this.isTdDisp = value;
+        }
+    }
+
     private void toggleIndicatorControl(int row) {
         if (row == StickView.EYE_CONTROL) {
             hideOverlays = !hideOverlays;
@@ -348,6 +402,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
         }
         // View設定
         this.initiallize();
+        // 指标的默认显示设置
+        this.applyIndicatorDefaults();
         // 全局对象
         this.app = (MyApp)getApplication();
         // イベント処理オブジェクト設定
@@ -1066,6 +1122,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
         return Const.Symbol.btc.toString().equals(candidateSymbol)
                 || Const.Symbol.eth.toString().equals(candidateSymbol)
                 || Const.Symbol.xrp.toString().equals(candidateSymbol)
+                || Const.Symbol.ethbtc.toString().equals(candidateSymbol)
+                || Const.Symbol.hype.toString().equals(candidateSymbol)
                 || Const.Symbol.bnbs.toString().equals(candidateSymbol);
     }
 
@@ -1274,6 +1332,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
                 || Const.TimeFrame.d3.toString().equals(candidate)
                 || Const.TimeFrame.w.toString().equals(candidate)
                 || Const.TimeFrame.m.toString().equals(candidate)
+                || Const.TimeFrame.m2M.toString().equals(candidate)
                 || Const.TimeFrame.q.toString().equals(candidate)
                 || Const.TimeFrame.y.toString().equals(candidate);
     }
@@ -1289,6 +1348,9 @@ public class ChartActivity extends FragmentActivity implements Observer,
                 return "w:" + getRealtimePeriodLabel(date, selectedTimeFrame);
             case "m":
                 return "m:" + date.substring(0, 6);
+            case "2M":
+                return "2M:" + date.substring(0, 4)
+                        + ((Integer.parseInt(date.substring(4, 6)) - 1) / 2);
             case "q":
                 return "q:" + date.substring(0, 4)
                         + ((Integer.parseInt(date.substring(4, 6)) - 1) / 3);
@@ -1312,6 +1374,14 @@ public class ChartActivity extends FragmentActivity implements Observer,
                 calendar.add(Calendar.DATE, Calendar.SUNDAY - calendar.get(Calendar.DAY_OF_WEEK));
                 break;
             case "m":
+                calendar.set(Calendar.DAY_OF_MONTH,
+                        calendar.getActualMaximum(Calendar.DAY_OF_MONTH));
+                moveWeekendBack(calendar);
+                break;
+            case "2M":
+                int pairEndMonth = (calendar.get(Calendar.MONTH) / 2) * 2 + 1;
+                calendar.set(Calendar.DAY_OF_MONTH, 1);
+                calendar.set(Calendar.MONTH, pairEndMonth);
                 calendar.set(Calendar.DAY_OF_MONTH,
                         calendar.getActualMaximum(Calendar.DAY_OF_MONTH));
                 moveWeekendBack(calendar);
@@ -1398,7 +1468,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
         if (!macdView.isTimeframeEnabled(selectedTimeframe)) {
             return;
         }
-        if ("5m".equals(selectedTimeframe) || "15m".equals(selectedTimeframe)
+        if ("5m".equals(selectedTimeframe)
+                || "15m".equals(selectedTimeframe)
                 || "1h".equals(selectedTimeframe) || "4h".equals(selectedTimeframe)) {
             selectBinanceInterval(selectedTimeframe);
             return;
@@ -1407,8 +1478,10 @@ public class ChartActivity extends FragmentActivity implements Observer,
                 ? "q".equals(selectedTimeframe)
                 : (!("d".equals(selectedTimeframe) || "3d".equals(selectedTimeframe)
                 || "w".equals(selectedTimeframe) || "m".equals(selectedTimeframe)
+                || "2M".equals(selectedTimeframe)
                 || "q".equals(selectedTimeframe) || "y".equals(selectedTimeframe))
-                || ("3d".equals(selectedTimeframe) && !isCryptoSymbol()))) {
+                || ("3d".equals(selectedTimeframe) && !isCryptoSymbol())
+                || ("2M".equals(selectedTimeframe) && !Const.isTwoMonthSymbol(symbol)))) {
             return;
         }
         if (intradayInterval != null || !selectedTimeframe.equals(timeFrame)) {
@@ -1675,6 +1748,10 @@ public class ChartActivity extends FragmentActivity implements Observer,
         if (!isCryptoSymbol(newSymbol)
                 && Const.TimeFrame.d3.toString().equals(timeFrame)
                 && !Const.Symbol.fng.toString().equals(newSymbol)) {
+            timeFrame = Const.TimeFrame.d.toString();
+        }
+        if (!Const.isTwoMonthSymbol(newSymbol)
+                && Const.TimeFrame.m2M.toString().equals(timeFrame)) {
             timeFrame = Const.TimeFrame.d.toString();
         }
         if (Const.Symbol.fng.toString().equals(newSymbol)
@@ -2000,6 +2077,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
     public boolean onTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
+            indicatorDoubleTapped = false;
             downInBlankIndicatorBand = !isEidtMode && isBlankIndicatorBand(event);
             downOnIndicatorControl = !isEidtMode
                     && stickView.getIndicatorControlRow(event) >= 0;
@@ -2178,7 +2256,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
                             if (pendingIndicatorRow >= 0) {
                                 int tappedRow = pendingIndicatorRow;
                                 pendingIndicatorRow = -1;
-                                if (stickView.getIndicatorControlRow(event) == tappedRow) {
+                                if (!indicatorDoubleTapped
+                                        && stickView.getIndicatorControlRow(event) == tappedRow) {
                                     toggleIndicatorControl(tappedRow);
                                 }
                             }
@@ -2328,6 +2407,11 @@ public class ChartActivity extends FragmentActivity implements Observer,
         }
         if (!isEidtMode && (downInBlankIndicatorBand || downOnIndicatorControl
                 || isBlankIndicatorBand(e) || stickView.getIndicatorControlRow(e) >= 0)) {
+            int row = stickView.getIndicatorControlRow(e);
+            if (!isEidtMode && row >= 0 && row <= StickView.TD_CONTROL) {
+                indicatorDoubleTapped = true;
+                toggleIndicatorDefault(row);
+            }
             return true;
         }
         if (isCryptoSymbol() && stickView.isPriceLimitHit(e)

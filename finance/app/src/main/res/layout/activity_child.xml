@@ -5,7 +5,6 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:divider="@drawable/button_symbol"
-    android:weightSum="35.8"
     android:layout_marginTop="10dp"
     android:layout_marginBottom="10dp"
     android:layout_marginRight="8dp"
@@ -15,7 +14,7 @@
         android:orientation="horizontal"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="5"
+        android:layout_weight="4.5"
         android:weightSum="3">
         <Button
             android:layout_width="0dp"
@@ -41,23 +40,60 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
+            android:text="@string/symbol_ethbtc"
+            android:textSize="@dimen/button_text_size"
+            android:layout_margin="1dp"
+            android:background="@drawable/button_symbol"
+            android:id="@+id/button_ethbtc"
+            android:onClick="onClick_EthBtc" />
+    </LinearLayout>
+    <LinearLayout
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="4.5"
+        android:weightSum="3">
+        <Button
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
             android:text="@string/symbol_xrp"
             android:textSize="@dimen/button_text_size"
             android:layout_margin="1dp"
             android:background="@drawable/button_symbol"
             android:id="@+id/button_xrp"
             android:onClick="onClick_Xrp" />
+        <Button
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:text="@string/symbol_hype"
+            android:textSize="@dimen/button_text_size"
+            android:layout_margin="1dp"
+            android:background="@drawable/button_symbol"
+            android:id="@+id/button_hype"
+            android:onClick="onClick_Hype" />
+        <Button
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:text="@string/symbol_bnbs"
+            android:textSize="@dimen/button_text_size"
+            android:layout_margin="1dp"
+            android:background="@drawable/button_symbol"
+            android:id="@+id/button_bnbs"
+            android:onClick="onClick_Bnbs" />
     </LinearLayout>
     <LinearLayout
         android:orientation="horizontal"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="5"
+        android:layout_weight="4.5"
         android:weightSum="3">
         <Button
             android:layout_width="0dp"
-            android:layout_weight="1"
             android:layout_height="match_parent"
+            android:layout_weight="1"
             android:text="@string/symbol_bmnr"
             android:textSize="@dimen/button_text_size"
             android:layout_margin="1dp"
@@ -89,7 +125,7 @@
         android:orientation="horizontal"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="5"
+        android:layout_weight="4.5"
         android:weightSum="3">
         <Button
             android:layout_width="0dp"
@@ -126,7 +162,7 @@
         android:orientation="horizontal"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="5"
+        android:layout_weight="4.5"
         android:weightSum="3">
         <Button
             android:layout_width="0dp"
@@ -163,13 +199,7 @@
         android:orientation="horizontal"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="0.3">
-    </LinearLayout>
-    <LinearLayout
-        android:orientation="horizontal"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="5"
+        android:layout_weight="4.5"
         android:weightSum="4">
         <Button
             android:layout_width="0dp"
@@ -217,14 +247,8 @@
         android:orientation="horizontal"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="0.3">
-    </LinearLayout>
-    <LinearLayout
-        android:orientation="horizontal"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="5"
-        android:weightSum="5">
+        android:layout_weight="4.5"
+        android:weightSum="6">
         <Button
             android:layout_width="0dp"
             android:layout_weight="1"
@@ -259,6 +283,16 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
+            android:text="@string/timeframe_2M"
+            android:textSize="@dimen/button_text_size"
+            android:layout_margin="1dp"
+            android:background="@drawable/button_timeframe"
+            android:id="@+id/button_timeframe_2M"
+            android:onClick="onClick_Timeframe_2M" />
+        <Button
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
             android:text="@string/timeframe_quarter"
             android:textSize="@dimen/button_text_size"
             android:layout_margin="1dp"
@@ -280,13 +314,7 @@
         android:orientation="horizontal"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="0.2">
-    </LinearLayout>
-    <LinearLayout
-        android:orientation="horizontal"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="5"
+        android:layout_weight="4.5"
         android:weightSum="5">
         <Button
             android:layout_width="0dp"

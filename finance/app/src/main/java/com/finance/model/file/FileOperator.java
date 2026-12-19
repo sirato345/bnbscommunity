@@ -86,10 +86,15 @@ public class FileOperator {
             }
             if (Const.Symbol.btc.toString().equals(symbol)
                     || Const.Symbol.eth.toString().equals(symbol)
+                    || Const.Symbol.ethbtc.toString().equals(symbol)
+                    || Const.Symbol.hype.toString().equals(symbol)
                     || Const.Symbol.xrp.toString().equals(symbol)
                     || Const.Symbol.bnbs.toString().equals(symbol)
                     || Const.Symbol.fng.toString().equals(symbol)) {
                 tableList.add(symbol + "_3d");
+            }
+            if (Const.isTwoMonthSymbol(symbol)) {
+                tableList.add(symbol + "_2M");
             }
         }
         return tableList;

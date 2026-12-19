@@ -97,7 +97,12 @@ public final class YahooIndexQuote {
     }
 
     public String status(long nowSeconds) {
-        if (!isMarketOpen(nowSeconds)) {
+        return status(nowSeconds, isMarketOpen(nowSeconds));
+    }
+
+    /** marketOpen comes from the caller's session model (e.g. US 23/5 hours). */
+    public String status(long nowSeconds, boolean marketOpen) {
+        if (!marketOpen) {
             return "Closed";
         }
         return quoteTime > nowSeconds + 60 || nowSeconds - quoteTime > 120

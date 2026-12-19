@@ -2,6 +2,8 @@
     <string name="symbol_btc">BTC</string>
     <string name="symbol_eth">ETH</string>
     <string name="symbol_xrp">XRP</string>
+    <string name="symbol_ethbtc">ETH/BTC</string>
+    <string name="symbol_hype">HYPE</string>
     <string name="symbol_bnbs">BNBs</string>
     <string name="symbol_dow">Dow Jones</string>
     <string name="symbol_sp500">S&amp;P500</string>
@@ -22,16 +24,17 @@
     <string name="k_line_normal">Candle\nChart </string>
     <string name="k_line_average">Average\nChart</string>
 
-    <string name="timeframe_day">Day</string>
-    <string name="timeframe_3day">3 Day</string>
-    <string name="timeframe_week">Week</string>
-    <string name="timeframe_month">Month</string>
-    <string name="timeframe_quarter">3 Month</string>
-    <string name="timeframe_year">Year</string>
-    <string name="timeframe_4h">4H</string>
-    <string name="timeframe_1h">1H</string>
-    <string name="timeframe_15m">15M</string>
-    <string name="timeframe_5m">5M</string>
+    <string name="timeframe_day">1D</string>
+    <string name="timeframe_3day">3D</string>
+    <string name="timeframe_week">1W</string>
+    <string name="timeframe_month">1M</string>
+    <string name="timeframe_quarter">3M</string>
+    <string name="timeframe_year">1Y</string>
+    <string name="timeframe_4h">4h</string>
+    <string name="timeframe_1h">1h</string>
+    <string name="timeframe_15m">15m</string>
+    <string name="timeframe_5m">5m</string>
+    <string name="timeframe_2M">2M</string>
 
     <string name="action_settings">Setting</string>
     <string name="edit_chart">Edit chart</string>

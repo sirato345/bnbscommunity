@@ -13,6 +13,10 @@ final class BinanceSymbol {
                 return "ETHUSDT";
             case "xrp":
                 return "XRPUSDT";
+            case "ethbtc":
+                return "ETHBTC";
+            case "hype":
+                return "HYPEUSDT";
             default:
                 throw new IllegalArgumentException("Unsupported Binance symbol: " + symbol);
         }

@@ -84,6 +84,15 @@ public class ChildActivity extends Activity {
         if (symbol.equals(Const.Symbol.xrp.toString())) {
             button = (Button)this.findViewById(R.id.button_xrp);
         }
+        if (symbol.equals(Const.Symbol.ethbtc.toString())) {
+            button = (Button)this.findViewById(R.id.button_ethbtc);
+        }
+        if (symbol.equals(Const.Symbol.hype.toString())) {
+            button = (Button)this.findViewById(R.id.button_hype);
+        }
+        if (symbol.equals(Const.Symbol.bnbs.toString())) {
+            button = (Button)this.findViewById(R.id.button_bnbs);
+        }
         if (symbol.equals(Const.Symbol.dow.toString())) {
             button = (Button)this.findViewById(R.id.button_dow);
         }
@@ -161,6 +170,9 @@ public class ChildActivity extends Activity {
         if (selectedTimeFrame.equals(Const.TimeFrame.m15.toString())) {
             button = (Button)this.findViewById(R.id.button_timeframe_15m);
         }
+        if (selectedTimeFrame.equals(Const.TimeFrame.m2M.toString())) {
+            button = (Button)this.findViewById(R.id.button_timeframe_2M);
+        }
         if (selectedTimeFrame.equals(Const.TimeFrame.m5.toString())) {
             button = (Button)this.findViewById(R.id.button_timeframe_5m);
         }
@@ -174,6 +186,7 @@ public class ChildActivity extends Activity {
         setCryptoTimeframeEnabled(R.id.button_timeframe_1h, isCrypto);
         setCryptoTimeframeEnabled(R.id.button_timeframe_15m, isCrypto);
         setCryptoTimeframeEnabled(R.id.button_timeframe_5m, isCrypto);
+        setCryptoTimeframeEnabled(R.id.button_timeframe_2M, Const.isTwoMonthSymbol(symbol));
         if (Const.Symbol.fng.toString().equals(symbol)) {
             setCryptoTimeframeEnabled(R.id.button_timeframe_quarter, false);
         }
@@ -196,6 +209,8 @@ public class ChildActivity extends Activity {
         return Const.Symbol.btc.toString().equals(symbol)
                 || Const.Symbol.eth.toString().equals(symbol)
                 || Const.Symbol.xrp.toString().equals(symbol)
+                || Const.Symbol.ethbtc.toString().equals(symbol)
+                || Const.Symbol.hype.toString().equals(symbol)
                 || Const.Symbol.bnbs.toString().equals(symbol);
     }
 
@@ -204,6 +219,15 @@ public class ChildActivity extends Activity {
     }
     public void onClick_Eth(View v) {
         setResult(Const.Symbol.eth);
+    }
+    public void onClick_EthBtc(View v) {
+        setResult(Const.Symbol.ethbtc);
+    }
+    public void onClick_Hype(View v) {
+        setResult(Const.Symbol.hype);
+    }
+    public void onClick_Bnbs(View v) {
+        setResult(Const.Symbol.bnbs);
     }
     public void onClick_Xrp(View v) {
         setResult(Const.Symbol.xrp);
@@ -277,5 +301,8 @@ public class ChildActivity extends Activity {
     }
     public void onClick_Timeframe_5M(View v) {
         setResult(Const.TimeFrame.m5);
+    }
+    public void onClick_Timeframe_2M(View v) {
+        setResult(Const.TimeFrame.m2M);
     }
 }

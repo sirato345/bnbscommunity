@@ -17,7 +17,7 @@ public class Const {
 
     public static final String ERR_FILE = "finance_err_";
 
-    public static final int DB_VERSION = 17;
+    public static final int DB_VERSION = 19;
 
     public static String[] timeFrames = new String[] { "d", "w", "m", "q", "y" };
 
@@ -88,7 +88,7 @@ public class Const {
     // タイムフレーム
     public enum TimeFrame {
         d("d"), d3("3d"), w("w"), m("m"), q("q"), y("y"),
-        h4("4h"), h1("1h"), m15("15m"), m5("5m");
+        h4("4h"), h1("1h"), m15("15m"), m5("5m"), m2M("2M");
 
         private final String value;
 
@@ -111,7 +111,15 @@ public class Const {
     }
     // ローソク線タイプ
     public enum Symbol {
-        btc, eth, xrp, bnbs, dow, sp500, nasdaq, nikkei, usdx, usbond, bmnr, mstr, xauusd, xagusd, fng
+        btc, eth, xrp, bnbs, dow, sp500, nasdaq, nikkei, usdx, usbond, bmnr, mstr, xauusd, xagusd, fng,
+        ethbtc, hype
+    }
+
+    /* 2M（2个月）周期仅对BTC、ETH、ETH/BTC提供，由月线合成 */
+    public static boolean isTwoMonthSymbol(String symbol) {
+        return Symbol.btc.toString().equals(symbol)
+                || Symbol.eth.toString().equals(symbol)
+                || Symbol.ethbtc.toString().equals(symbol);
     }
 
     /* BMNR类股票（与加密货币相关，使用恐慌指数图标和盘外报价） */

@@ -1624,7 +1624,6 @@ public class StickView extends View {
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setTextSize(Const.FONT_SIZE_LARGE);
         paint.setFakeBoldText(true);
-        paint.setUnderlineText(true);
         return paint;
     }
 
@@ -1664,6 +1663,16 @@ public class StickView extends View {
         return getHeight() - paint.descent() - 2 * getResources().getDisplayMetrics().density;
     }
 
+    /* 数字行上移，使数字顶部与写轮眼顶部对齐，下划线因此不会压到分界线 */
+    private float indicatorTextBaseline(Paint paint) {
+        float radius = eyeIconSize(paint) * 0.46f;
+        float eyeTop = indicatorBaseline(paint) + paint.descent()
+                - 1.5f * getResources().getDisplayMetrics().density - 2 * radius;
+        Rect digit = new Rect();
+        paint.getTextBounds("0", 0, 1, digit);
+        return eyeTop - digit.top;
+    }
+
     private void drawIndicatorControls(Canvas canvas) {
         if (stickList == null || stickList.isEmpty()) {
             return;
@@ -1682,22 +1691,45 @@ public class StickView extends View {
         for (int i = 0; i < indicatorLabelCount(); i++) {
             paint.setColor(colors[i]);
             float x = pad + layout.getStart(i + 1);
-            float baseline = indicatorBaseline(paint) + (i == TD_CONTROL ? TD_LABEL_OFFSET_Y : 0f);
+            float baseline = indicatorTextBaseline(paint)
+                    + (i == TD_CONTROL ? TD_LABEL_OFFSET_Y : 0f);
+            float underlineStart = x;
             if (i == 0) {
                 // 下划线从数字“1”的字形左边缘开始，去掉左侧的空白
                 Rect bounds = new Rect();
                 paint.getTextBounds(INDICATOR_LABELS[i], 0, 1, bounds);
+                underlineStart = x + bounds.left;
                 canvas.save();
-                canvas.clipRect(x + bounds.left, 0, getWidth(), getHeight());
+                canvas.clipRect(underlineStart, 0, getWidth(), getHeight());
                 canvas.drawText(INDICATOR_LABELS[i], x, baseline, paint);
                 canvas.restore();
             } else {
                 canvas.drawText(INDICATOR_LABELS[i], x, baseline, paint);
             }
+            drawIndicatorUnderline(canvas, paint, colors[i], underlineStart,
+                    x + paint.measureText(INDICATOR_LABELS[i]), baseline,
+                    activity.isIndicatorDefaultOn(i));
         }
         drawEye(canvas, pad + layout.getStart(EYE_POSITION), indicatorBaseline(paint), paint,
                 activity.isOverlayHiddenSetting());
     }
+
+    /* 默认显示的指标画双下划线，否则画单下划线 */
+    private void drawIndicatorUnderline(Canvas canvas, Paint textPaint, int color,
+                                        float startX, float endX, float baseline,
+                                        boolean isDefault) {
+        float density = getResources().getDisplayMetrics().density;
+        Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        linePaint.setColor(color);
+        linePaint.setStrokeWidth(Math.max(1f, textPaint.getTextSize() / 14f));
+        float y = baseline + 3 * density;
+        float gap = 2.5f * density;
+        canvas.drawLine(startX, y, endX, y, linePaint);
+        if (isDefault) {
+            canvas.drawLine(startX, y + gap, endX, y + gap, linePaint);
+        }
+    }
+
 
     /* 神威的写轮眼（卡卡西）：红色眼珠、黑色外圈、三片宽大的黑色叶片和中间的红色瞳孔；隐藏时整体变灰 */
     private void drawEye(Canvas canvas, float left, float baseline, Paint textPaint,
@@ -1794,14 +1826,14 @@ public class StickView extends View {
         }
         Paint paint = indicatorPaint();
         IndicatorControlLayout layout = indicatorLayout(paint);
-        if (y < indicatorBaseline(paint) + paint.ascent() || y > getHeight()) {
+        if (y < indicatorTextBaseline(paint) + paint.ascent() || y > getHeight()) {
             return -1;
         }
         // 只在图标或数字（含左右少量余量）上命中，空白处不响应
         int position = layout.hitTest(x - indicatorLeftPadding(),
                 4 * getResources().getDisplayMetrics().density);
         if (position < 0 || (position == TD_CONTROL + 1
-                && y < indicatorBaseline(paint) + paint.ascent() + TD_LABEL_OFFSET_Y)) {
+                && y < indicatorTextBaseline(paint) + paint.ascent() + TD_LABEL_OFFSET_Y)) {
             return -1;
         }
         return position == EYE_POSITION ? EYE_CONTROL : position - 1;
@@ -2488,9 +2520,10 @@ public class StickView extends View {
     /* 价格显示精度 */
     public String getLimitDigit(float value) {
         String symbol = activity.getSymbol();
-        DecimalFormat format = "bnbs".equals(symbol) ? bnbsDigitFormat
+        DecimalFormat format = "bnbs".equals(symbol) || "ethbtc".equals(symbol) ? bnbsDigitFormat
                 : "xrp".equals(symbol) ? xrpDigitFormat
-                : "btc".equals(symbol) || "eth".equals(symbol) ? btcDigitFormat : digitFormat;
+                : "btc".equals(symbol) || "eth".equals(symbol) || "hype".equals(symbol)
+                ? btcDigitFormat : digitFormat;
         return format.format(value).replaceAll("-", "－");
     }
 

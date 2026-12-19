@@ -11,5 +11,7 @@ public class BinanceSymbolTest {
         assertEquals("BTCUSDT", BinanceSymbol.getPair("btc"));
         assertEquals("ETHUSDT", BinanceSymbol.getPair("eth"));
         assertEquals("XRPUSDT", BinanceSymbol.getPair("xrp"));
+        assertEquals("ETHBTC", BinanceSymbol.getPair("ethbtc"));
+        assertEquals("HYPEUSDT", BinanceSymbol.getPair("hype"));
     }
 }

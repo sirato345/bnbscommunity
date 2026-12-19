@@ -152,7 +152,7 @@ public class BnbsSellService extends Service {
         return context.getString(R.string.bnbs_sell_message,
                 address, amountInt, price);
     }
-
+    
     private static boolean isValidAddress(@Nullable String address) {
         return address != null && address.matches("(?i)0x[0-9a-f]{40}");
     }

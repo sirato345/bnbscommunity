@@ -10,22 +10,48 @@ import java.time.temporal.TemporalAdjusters;
 
 public final class UsMarketSchedule {
     private static final ZoneId MARKET_ZONE = ZoneId.of("America/New_York");
-    private static final LocalTime OPEN = LocalTime.of(9, 30);
+    // 23/5 trading (since 2026-12-06): each trade date's session starts at 21:00 ET the evening before,
+    // and the market pauses 20:00-21:00 ET daily, so the next session start is what resumes trading.
+    private static final LocalTime SESSION_START = LocalTime.of(21, 0);
+    private static final LocalTime SESSION_END = LocalTime.of(20, 0);
 
     private UsMarketSchedule() {
     }
 
+    public static boolean isSessionOpen(long nowSeconds) {
+        return sessionTradeDate(nowSeconds) != null;
+    }
+
+    /** End of the session containing nowSeconds, or 0 when no session is open. */
+    public static long sessionClose(long nowSeconds) {
+        LocalDate tradeDate = sessionTradeDate(nowSeconds);
+        return tradeDate == null ? 0
+                : tradeDate.atTime(SESSION_END).atZone(MARKET_ZONE).toEpochSecond();
+    }
+
+    private static LocalDate sessionTradeDate(long nowSeconds) {
+        ZonedDateTime now = Instant.ofEpochSecond(nowSeconds).atZone(MARKET_ZONE);
+        LocalDate today = now.toLocalDate();
+        if (now.toLocalTime().isBefore(SESSION_END) && isTradingDay(today)) {
+            return today;
+        }
+        LocalDate tomorrow = today.plusDays(1);
+        if (!now.toLocalTime().isBefore(SESSION_START) && isTradingDay(tomorrow)) {
+            return tomorrow;
+        }
+        return null;
+    }
+
     public static long nextOpen(long nowSeconds) {
         ZonedDateTime now = Instant.ofEpochSecond(nowSeconds).atZone(MARKET_ZONE);
-        LocalDate date = now.toLocalDate();
-        ZonedDateTime candidate = date.atTime(OPEN).atZone(MARKET_ZONE);
-        if (!candidate.isAfter(now)) {
-            date = date.plusDays(1);
+        LocalDate tradeDate = now.toLocalDate();
+        while (true) {
+            ZonedDateTime start = tradeDate.minusDays(1).atTime(SESSION_START).atZone(MARKET_ZONE);
+            if (start.isAfter(now) && isTradingDay(tradeDate)) {
+                return start.toEpochSecond();
+            }
+            tradeDate = tradeDate.plusDays(1);
         }
-        while (!isTradingDay(date)) {
-            date = date.plusDays(1);
-        }
-        return date.atTime(OPEN).atZone(MARKET_ZONE).toEpochSecond();
     }
 
     private static boolean isTradingDay(LocalDate date) {

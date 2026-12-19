@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TimeZone;
@@ -111,7 +112,9 @@ public class DBOperator {
             if (tableName.startsWith("bnbs_")) {
                 continue;
             }
-            if (getRecCount(tableName) == 0) {
+            // 没有初始数据文件的表（如新增的ETH/BTC、HYPE）由网络数据填充
+            if (getRecCount(tableName) == 0
+                    && DBOperator.class.getClassLoader().getResource(tableName + ".csv") != null) {
                 fileOperator = new FileOperator(tableName);
                 while ((fileRow = fileOperator.getFileRow()) != null) {
                     if (fileRow.length < 5) {
@@ -334,6 +337,9 @@ public class DBOperator {
         }
         this.calculateWeek(symbol, rebuildHistory);
         this.calculateMonth(symbol, rebuildHistory);
+        if (Const.isTwoMonthSymbol(symbol)) {
+            this.calculateTwoMonth(symbol);
+        }
         this.calculateQuarter(symbol, rebuildHistory);
         this.calculateYear(symbol, rebuildHistory);
     }
@@ -341,6 +347,8 @@ public class DBOperator {
     private boolean isCryptoSymbol(String symbol) {
         return Const.Symbol.btc.toString().equals(symbol)
                 || Const.Symbol.eth.toString().equals(symbol)
+                || Const.Symbol.ethbtc.toString().equals(symbol)
+                || Const.Symbol.hype.toString().equals(symbol)
                 || Const.Symbol.xrp.toString().equals(symbol)
                 || Const.Symbol.bnbs.toString().equals(symbol)
                 || Const.Symbol.fng.toString().equals(symbol);
@@ -511,6 +519,33 @@ public class DBOperator {
         cursor.close();
         dataList.addAll(monthMap.values());
         updateDB2(symbol, "m", dataList);
+    }
+
+    // 2M（两个月）线计算：由月线合成，奇偶月配对（1-2月、3-4月…），键为配对第二个月的月末
+    private void calculateTwoMonth(String symbol) {
+        Cursor cursor = dbReadable.rawQuery("select * from " + symbol + "_m order by DATE", null);
+        Map<String, Object[]> twoMonthMap = new TreeMap<>();
+        while (cursor.moveToNext()) {
+            String monthDate = cursor.getString(0);
+            int year = Integer.parseInt(monthDate.substring(0, 4));
+            int month = Integer.parseInt(monthDate.substring(4, 6));
+            int pairEndMonth = ((month - 1) / 2) * 2 + 2;
+            String date = getLastDayOfMonth(String.format(Locale.US, "%04d%02d", year, pairEndMonth));
+            float open = cursor.getFloat(1);
+            float high = cursor.getFloat(2);
+            float low = cursor.getFloat(3);
+            float close = cursor.getFloat(4);
+            Object[] data = twoMonthMap.get(date);
+            if (data != null) {
+                data[2] = Math.max(high, (Float) data[2]);
+                data[3] = Math.min(low, (Float) data[3]);
+                data[4] = close;
+            } else {
+                twoMonthMap.put(date, new Object[] {date, open, high, low, close});
+            }
+        }
+        cursor.close();
+        updateDB2(symbol, "2M", new ArrayList<>(twoMonthMap.values()));
     }
 
     // 季度线计算
