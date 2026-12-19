@@ -1365,7 +1365,7 @@ public class StickView extends View {
             this.drawText(canvas);
         }
         this.drawTouchedLine(canvas);
-        if (showOverlays) {
+        if (showOverlays && !activity.isTrendLinesHidden()) {
             this.drawTrandLine(canvas);
         }
         if (showOverlays && tdSequentialEnabled && activity.isTdDisp

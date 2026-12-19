@@ -45,6 +45,7 @@ import com.finance.view.component.StickView;
 import com.finance.view.component.stick.CandleDateIndex;
 import com.finance.view.component.stick.ComnInfo;
 import com.finance.view.component.stick.EraserDrawable;
+import com.finance.view.component.stick.EyeDrawable;
 import com.finance.view.component.macd.FearGreedAlignment;
 import com.finance.view.component.stick.IndexCandleMerger;
 import com.finance.view.component.stick.PriceAxisPan;
@@ -253,6 +254,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
     private final List<TextView> trendTypeButtons = new ArrayList<>();
     private TextView trendColorButton;
     private TextView trendEraserButton;
+    private TextView trendEyeButton;
     // 平均K線１０日表示フラグ
     public boolean isAvg10Disp;
     // 平均K線２０日表示フラグ
@@ -268,6 +270,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
     public boolean isTdDisp = true;
     // 眼睛图标：隐藏所有画线和均线
     private boolean hideOverlays;
+    // 画线面板的眼睛：隐藏所有画线（仅写轮眼开启时可操作）
+    private boolean hideTrendLines;
     // 指标行的默认显示设置（双击切换），按行号保存
     private static final String INDICATOR_DEFAULT_PREFS = "indicator_defaults";
     private static final boolean[] INDICATOR_BUILTIN_DEFAULTS =
@@ -316,6 +320,22 @@ public class ChartActivity extends FragmentActivity implements Observer,
     /* 眼睛图标的状态 */
     public boolean isOverlayHiddenSetting() {
         return hideOverlays;
+    }
+
+    /* 所有画线是否不显示：写轮眼关闭，或画线面板的眼睛关闭 */
+    public boolean isTrendLinesHidden() {
+        return hideOverlays || hideTrendLines;
+    }
+
+    /* 画线眼睛：写轮眼关闭时不可操作 */
+    private void toggleTrendLinesVisibility() {
+        if (hideOverlays) {
+            return;
+        }
+        hideTrendLines = !hideTrendLines;
+        trendEyeButton.invalidate();
+        stickView.invalidate();
+        macdView.invalidate();
     }
 
     /* 指标的默认显示设置：保存过则用保存值，否则用内置默认值 */
@@ -369,6 +389,10 @@ public class ChartActivity extends FragmentActivity implements Observer,
     private void toggleIndicatorControl(int row) {
         if (row == StickView.EYE_CONTROL) {
             hideOverlays = !hideOverlays;
+            if (trendEyeButton != null) {
+                trendEyeButton.invalidate();
+                updateTrendEraserState();
+            }
         } else if (row < StickView.AVERAGE_COUNT) {
             toggleAverageDisplay(row);
         } else if (row == StickView.TD_CONTROL) {
@@ -1827,6 +1851,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         outState.putBoolean("SarVisibilityOverridden", this.sarVisibilityOverridden);
         outState.putBoolean("TdDisp", this.isTdDisp);
         outState.putBoolean("HideOverlays", this.hideOverlays);
+        outState.putBoolean("HideTrendLines", this.hideTrendLines);
         outState.putBoolean("BollDisp", this.isBollDisp);
         outState.putBoolean("FearGreedSarDisp", this.isFearGreedSarDisp);
         outState.putBoolean("FearGreedBollDisp", this.isFearGreedBollDisp);
@@ -1858,6 +1883,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
                 "SarVisibilityOverridden", savedInstanceState.containsKey("SarDisp"));
         this.isTdDisp = savedInstanceState.getBoolean("TdDisp", true);
         this.hideOverlays = savedInstanceState.getBoolean("HideOverlays");
+        this.hideTrendLines = savedInstanceState.getBoolean("HideTrendLines");
         this.isBollDisp = savedInstanceState.getBoolean("BollDisp");
         this.isFearGreedSarDisp = savedInstanceState.getBoolean("FearGreedSarDisp");
         this.isFearGreedBollDisp = savedInstanceState.getBoolean("FearGreedBollDisp");
@@ -2626,6 +2652,9 @@ public class ChartActivity extends FragmentActivity implements Observer,
         if (trendToolContainer != null) {
             trendToolContainer.setVisibility(isEidtMode ? View.VISIBLE : View.GONE);
         }
+        if (trendEraserButton != null) {
+            updateTrendEraserState();
+        }
     }
 
     private void setupTrendTools(int buttonWidth, int buttonHeight, float density) {
@@ -2648,6 +2677,22 @@ public class ChartActivity extends FragmentActivity implements Observer,
                 updateTrendToolButtons();
             });
             trendToolContainer.addView(trendColorButton);
+            // 颜色下方的眼睛：切换所有画线的显示
+            final int eyeSize = Math.round(18 * getResources().getDisplayMetrics().density);
+            trendEyeButton = new TextView(this) {
+                @Override
+                protected void onDraw(android.graphics.Canvas canvas) {
+                    super.onDraw(canvas);
+                    int color = isOverlayHidden() ? Color.rgb(90, 90, 90) : Color.WHITE;
+                    EyeDrawable icon = new EyeDrawable(eyeSize, hideTrendLines, color);
+                    int left = (getWidth() - eyeSize) / 2;
+                    int top = (getHeight() - eyeSize) / 2;
+                    icon.setBounds(left, top, left + eyeSize, top + eyeSize);
+                    icon.draw(canvas);
+                }
+            };
+            trendEyeButton.setOnClickListener(v -> toggleTrendLinesVisibility());
+            trendToolContainer.addView(trendEyeButton);
             // 图标画在按钮正中央（与“颜色”文字同一中心线）
             final EraserDrawable eraserIcon = new EraserDrawable(
                     Math.round(18 * getResources().getDisplayMetrics().density));
@@ -2662,7 +2707,12 @@ public class ChartActivity extends FragmentActivity implements Observer,
                     eraserIcon.draw(canvas);
                 }
             };
-            trendEraserButton.setOnClickListener(v -> clearCandleChart());
+            trendEraserButton.setOnClickListener(v -> {
+                // 写轮眼关闭时橡皮擦无效
+                if (!isOverlayHidden()) {
+                    clearCandleChart();
+                }
+            });
             trendToolContainer.addView(trendEraserButton, 0);
             addContentView(trendToolContainer, new ViewGroup.LayoutParams(-2, -2));
         }
@@ -2670,6 +2720,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         int toolButtonHeight = Math.round(buttonHeight * 0.85f * 0.9f);
         List<TextView> buttons = new ArrayList<>(trendTypeButtons);
         buttons.add(trendColorButton);
+        buttons.add(trendEyeButton);
         buttons.add(trendEraserButton);
         toolButtonHeight = Math.min(toolButtonHeight,
                 Math.max(1, (int) editButtonContainer.getY() / buttons.size()));
@@ -2708,6 +2759,12 @@ public class ChartActivity extends FragmentActivity implements Observer,
         trendColorButton.setText("颜色");
         trendColorButton.setTextColor(TREND_COLORS[trendColorIndex]);
         trendEraserButton.setText("");
+        updateTrendEraserState();
+    }
+
+    /* 写轮眼关闭时橡皮擦变灰且无效 */
+    private void updateTrendEraserState() {
+        trendEraserButton.setAlpha(isOverlayHidden() ? 0.35f : 1f);
     }
 
     public int getTrendLineType() {

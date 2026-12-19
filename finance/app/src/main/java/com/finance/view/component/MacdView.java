@@ -1815,7 +1815,7 @@ public class MacdView  extends View {
 
     /* 在MACD面板坐标系内绘制水平线及其数值 */
     private void drawMacdLines(Canvas canvas) {
-        if (!isMacdLineEditable() || activity.isOverlayHidden()) {
+        if (!isMacdLineEditable() || activity.isTrendLinesHidden()) {
             return;
         }
         canvas.save();
@@ -2235,7 +2235,7 @@ public class MacdView  extends View {
     }
 
     private void drawKdjLines(Canvas canvas) {
-        if (!isKdjEditable() || activity.isOverlayHidden()) {
+        if (!isKdjEditable() || activity.isTrendLinesHidden()) {
             return;
         }
         canvas.save();
