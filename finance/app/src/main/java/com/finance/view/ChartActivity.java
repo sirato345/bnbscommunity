@@ -1440,7 +1440,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
 
     private void updateDefaultSarVisibility() {
         if (!sarVisibilityOverridden) {
-            isSarDisp = "1h".equals(intradayInterval) || "4h".equals(intradayInterval);
+            isSarDisp = isIndicatorDefaultOn(StickView.SAR_CONTROL);
         }
     }
 
