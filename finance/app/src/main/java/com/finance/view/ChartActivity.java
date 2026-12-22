@@ -235,10 +235,11 @@ public class ChartActivity extends FragmentActivity implements Observer,
     private boolean isEidtMode;
     // 画线工具：线型、颜色、吸附
     private static final String[] TREND_TYPE_LABELS =
-            {"线段", "射线", "水平", "通道", "斐波", "箱体", "波浪", "垂直", "圆圈"};
+            {"线段", "射线", "水平", "通道", "斐波", "箱体", "波浪", "垂直", "圆圈", "区间"};
     private static final int[] TREND_TOOL_TYPES = {
             TrendLine.TYPE_CIRCLE, TrendLine.TYPE_SEGMENT, TrendLine.TYPE_RAY,
-            TrendLine.TYPE_HORIZONTAL, TrendLine.TYPE_CHANNEL, TrendLine.TYPE_FIBONACCI,
+            TrendLine.TYPE_HORIZONTAL, TrendLine.TYPE_RANGE, TrendLine.TYPE_CHANNEL,
+            TrendLine.TYPE_FIBONACCI,
             TrendLine.TYPE_BOX, TrendLine.TYPE_WAVE, TrendLine.TYPE_VERTICAL
     };
     /* 正在绘制的五浪端点 {日期, 价格}，满23个点（22浪）后保存 */
@@ -265,17 +266,18 @@ public class ChartActivity extends FragmentActivity implements Observer,
     public boolean isAvg200Disp = true;
     public boolean isAvg350Disp = true;
     public boolean isSarDisp;
-    private boolean sarVisibilityOverridden;
     // TD Sequential 默认显示
     public boolean isTdDisp = true;
     // 眼睛图标：隐藏所有画线和均线
     private boolean hideOverlays;
     // 画线面板的眼睛：隐藏所有画线（仅写轮眼开启时可操作）
     private boolean hideTrendLines;
-    // 指标行的默认显示设置（双击切换），按行号保存
+    // 指标行的默认显示设置（双击切换），按周期和行号保存
     private static final String INDICATOR_DEFAULT_PREFS = "indicator_defaults";
+    // 当前已套用默认设置的周期，周期变化时重新套用
+    private String indicatorAppliedPeriod;
     private static final boolean[] INDICATOR_BUILTIN_DEFAULTS =
-            {false, false, false, true, true, false, false, true};
+            {false, false, false, true, true, false, false, false};
     // 双击指标后，屏蔽紧随其后的那次抬起时的单击切换
     private boolean indicatorDoubleTapped;
     public boolean isBollDisp;
@@ -338,29 +340,42 @@ public class ChartActivity extends FragmentActivity implements Observer,
         macdView.invalidate();
     }
 
-    /* 指标的默认显示设置：保存过则用保存值，否则用内置默认值 */
+    /* 指标的默认显示设置按周期保存：保存过则用保存值，否则用内置默认值 */
     public boolean isIndicatorDefaultOn(int row) {
         return getSharedPreferences(INDICATOR_DEFAULT_PREFS, MODE_PRIVATE)
-                .getBoolean("row_" + row, INDICATOR_BUILTIN_DEFAULTS[row]);
+                .getBoolean(indicatorDefaultKey(row), indicatorBuiltinDefault(row));
     }
 
-    /* 双击：切换默认显示设置，并把当前显示同步为默认值 */
+    /* TD 只在日线、三日线默认显示；其他指标按内置表 */
+    private boolean indicatorBuiltinDefault(int row) {
+        if (row == StickView.TD_CONTROL) {
+            String period = getTrendLineTimeFrame();
+            return Const.TimeFrame.d.toString().equals(period)
+                    || Const.TimeFrame.d3.toString().equals(period);
+        }
+        return INDICATOR_BUILTIN_DEFAULTS[row];
+    }
+
+    /* 默认设置的保存键：按当前周期（含5m~4h）区分 */
+    private String indicatorDefaultKey(int row) {
+        return "period_" + getTrendLineTimeFrame() + "_row_" + row;
+    }
+
+    /* 双击：切换当前周期的默认显示设置，并把当前显示同步为默认值 */
     private void toggleIndicatorDefault(int row) {
         boolean value = !isIndicatorDefaultOn(row);
         getSharedPreferences(INDICATOR_DEFAULT_PREFS, MODE_PRIVATE).edit()
-                .putBoolean("row_" + row, value).apply();
+                .putBoolean(indicatorDefaultKey(row), value).apply();
         setIndicatorDisplay(row, value);
         this.showUI();
     }
 
-    /* 启动时只应用用户保存过的默认设置，未保存的保持原有的内置逻辑 */
-    private void applyIndicatorDefaults() {
+    /* 切换到某个周期时，按该周期的默认设置显示所有指标（单击的临时切换随之失效） */
+    private void applyPeriodIndicatorDefaults() {
         for (int row = 0; row <= StickView.TD_CONTROL; row++) {
-            if (getSharedPreferences(INDICATOR_DEFAULT_PREFS, MODE_PRIVATE)
-                    .contains("row_" + row)) {
-                setIndicatorDisplay(row, isIndicatorDefaultOn(row));
-            }
+            setIndicatorDisplay(row, isIndicatorDefaultOn(row));
         }
+        indicatorAppliedPeriod = getTrendLineTimeFrame();
     }
 
     private void setIndicatorDisplay(int row, boolean value) {
@@ -376,7 +391,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
             fearGreedAverageDisp[row] = value;
         } else if (row == StickView.SAR_CONTROL) {
             this.isSarDisp = value;
-            this.sarVisibilityOverridden = true;
             this.isFearGreedSarDisp = value;
         } else if (row == StickView.BOLL_CONTROL) {
             this.isBollDisp = value;
@@ -402,7 +416,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
                 this.isFearGreedSarDisp = !this.isFearGreedSarDisp;
             } else {
                 this.isSarDisp = !this.isSarDisp;
-                this.sarVisibilityOverridden = true;
             }
         } else if (row == StickView.BOLL_CONTROL) {
             if (isFearGreedSymbol()) {
@@ -426,8 +439,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         }
         // View設定
         this.initiallize();
-        // 指标的默认显示设置
-        this.applyIndicatorDefaults();
+        this.applyPeriodIndicatorDefaults();
         // 全局对象
         this.app = (MyApp)getApplication();
         // イベント処理オブジェクト設定
@@ -714,6 +726,10 @@ public class ChartActivity extends FragmentActivity implements Observer,
 
     /* DBから最新データ取得し、画面表示 */
     public void showUI() {
+        // 周期变化时按该周期的默认设置显示指标；同一周期内（含换銘柄）保留单击的切换
+        if (!getTrendLineTimeFrame().equals(indicatorAppliedPeriod)) {
+            applyPeriodIndicatorDefaults();
+        }
         // 共通情報
         if (chartLayout != null) {
             updateChartLayoutWeights();
@@ -754,9 +770,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
                 this.indicatorHistory = null;
             }
         }
-        boolean showTdSequential = intradayInterval == null && !isFearGreedSymbol()
-                && (Const.TimeFrame.d.toString().equals(displayedTimeFrame)
-                || Const.TimeFrame.d3.toString().equals(displayedTimeFrame));
+        boolean showTdSequential = !isFearGreedSymbol();
         stickView.setData(comnInfo, stickList, trendLines,
                 showTdSequential ? indicatorHistory : null);
         if (fearGreedSarHistory != null) {
@@ -1462,12 +1476,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
         return intradayInterval;
     }
 
-    private void updateDefaultSarVisibility() {
-        if (!sarVisibilityOverridden) {
-            isSarDisp = isIndicatorDefaultOn(StickView.SAR_CONTROL);
-        }
-    }
-
     public void selectBinanceInterval(String interval) {
         if (!isCryptoSymbol()
                 || !("5m".equals(interval) || "15m".equals(interval)
@@ -1478,7 +1486,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
             pricePan = 0f;
         }
         intradayInterval = interval;
-        updateDefaultSarVisibility();
         intradayGeneration++;
         intradayRecords.clear();
         candleDatesKey = null;
@@ -1513,7 +1520,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
         }
         clearIntradaySelection();
         timeFrame = selectedTimeframe;
-        updateDefaultSarVisibility();
         setOffset(0);
         showUI();
         requestMarketData();
@@ -1713,7 +1719,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
                     clearIntradaySelection();
                     this.timeFrame = selectedTimeFrame;
                 }
-                updateDefaultSarVisibility();
                 // タイムフレーム切替によりスクロールをリセット
                 this.setOffset(0);
             } else if (result instanceof  Const.Symbol) {
@@ -1783,7 +1788,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
             timeFrame = Const.TimeFrame.d.toString();
         }
         symbol = newSymbol;
-        updateDefaultSarVisibility();
         setOffset(0);
     }
 
@@ -1848,7 +1852,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
         outState.putBoolean("Avg200Disp", this.isAvg200Disp);
         outState.putBoolean("Avg350Disp", this.isAvg350Disp);
         outState.putBoolean("SarDisp", this.isSarDisp);
-        outState.putBoolean("SarVisibilityOverridden", this.sarVisibilityOverridden);
         outState.putBoolean("TdDisp", this.isTdDisp);
         outState.putBoolean("HideOverlays", this.hideOverlays);
         outState.putBoolean("HideTrendLines", this.hideTrendLines);
@@ -1879,8 +1882,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
         this.isAvg200Disp = savedInstanceState.getBoolean("Avg200Disp", true);
         this.isAvg350Disp = savedInstanceState.getBoolean("Avg350Disp", true);
         this.isSarDisp = savedInstanceState.getBoolean("SarDisp");
-        this.sarVisibilityOverridden = savedInstanceState.getBoolean(
-                "SarVisibilityOverridden", savedInstanceState.containsKey("SarDisp"));
+        // 恢复的显示状态即为当前周期的显示，避免 showUI 再次套用默认值覆盖
+        this.indicatorAppliedPeriod = getTrendLineTimeFrame();
         this.isTdDisp = savedInstanceState.getBoolean("TdDisp", true);
         this.hideOverlays = savedInstanceState.getBoolean("HideOverlays");
         this.hideTrendLines = savedInstanceState.getBoolean("HideTrendLines");

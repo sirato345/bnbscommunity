@@ -131,6 +131,13 @@ public class StickView extends View {
     private static final int TAP_SLOP_PX = 30;
     private static final float CIRCLE_RADIUS_PX = 20f;
     private float channelStartOffsetPx;
+    // 区间：圆圈命中半径与圆圈绘制半径（dp），区间背景透明度
+    private static final int RANGE_FILL_ALPHA = 0x33;
+    private static final int RANGE_EDGE_ALPHA = 0x80;
+    // 正在拖动的区间；拖动圆圈时只改另一边，拖动区间内部时整体平移
+    private TrendLine rangeLine;
+    private int rangeDownY;
+    private int rangeCurrentY;
     private static final float[] FIB_LEVELS = {0f, 0.236f, 0.382f, 0.5f, 0.618f, 0.786f, 1f};
     private static final float FNG_AXIS_MAX = 100f;
     private static final float FNG_AXIS_MIN = 0f;
@@ -332,6 +339,14 @@ public class StickView extends View {
             if (ignoreGesture) {
                 return;
             }
+            TrendLine range = findRangeTouch(point);
+            if (range != null) {
+                rangeLine = range;
+                rangeDownY = point.y;
+                rangeCurrentY = point.y;
+                invalidate();
+                return;
+            }
             selectionDownPoint = new Point(point);
             selectionMoved = false;
             boolean wavePoint = this.hitWavePoint(point);
@@ -356,6 +371,10 @@ public class StickView extends View {
             }
             waveGesture = wavePoint || (circle == null && isWaveType(activity.getTrendLineType())
                     && !onSelected);
+        }
+        if (rangeLine != null) {
+            onRangeTouch(action, point);
+            return;
         }
         if (ignoreGesture || selectionDownPoint == null) {
             return;
@@ -483,9 +502,11 @@ public class StickView extends View {
                 if (downPoint != null && editLine == null
                         && (activeType == TrendLine.TYPE_HORIZONTAL
                         || activeType == TrendLine.TYPE_VERTICAL
-                        || activeType == TrendLine.TYPE_CIRCLE)) {
-                    // 单点图形支持直接点击创建
-                    boolean tap = currentPoint == null;
+                        || activeType == TrendLine.TYPE_CIRCLE
+                        || activeType == TrendLine.TYPE_RANGE)) {
+                    // 单点图形支持直接点击创建；区间拖动距离很小时同样视为点击
+                    boolean tap = currentPoint == null || (activeType == TrendLine.TYPE_RANGE
+                            && Math.abs(currentPoint.y - downPoint.y) <= TAP_SLOP_PX);
                     if (tap) {
                         currentPoint = downPoint;
                     }
@@ -846,6 +867,14 @@ public class StickView extends View {
         if (p1 == null || p2 == null) {
             return Double.MAX_VALUE;
         }
+        if (trendLine.getType() == TrendLine.TYPE_RANGE) {
+            float top = Math.min(p1.y, p2.y);
+            float bottom = Math.max(p1.y, p2.y);
+            if (point.y >= top && point.y <= bottom) {
+                return 0;
+            }
+            return Math.min(Math.abs(point.y - p1.y), Math.abs(point.y - p2.y));
+        }
         if (trendLine.getType() == TrendLine.TYPE_VERTICAL) {
             return Math.abs(point.x - p1.x);
         }
@@ -955,7 +984,8 @@ public class StickView extends View {
         if (p1 == null || p2 == null || downPoint == null) {
             return;
         }
-        int dx = currentPoint.x - downPoint.x;
+        // 区间只关心价格，水平位移忽略，避免日期漂出屏幕后区间消失
+        int dx = channelLine.getType() == TrendLine.TYPE_RANGE ? 0 : currentPoint.x - downPoint.x;
         int dy = currentPoint.y - downPoint.y;
         if (dx == 0 && dy == 0) {
             return;
@@ -1034,7 +1064,8 @@ public class StickView extends View {
             Point startPoint = this.getLinePoint(trendLine, 0);
             Point endPoint = this.getLinePoint(trendLine, 1);
             if (isWaveType(trendLine.getType())
-                    || trendLine.getType() == TrendLine.TYPE_CIRCLE) {
+                    || trendLine.getType() == TrendLine.TYPE_CIRCLE
+                    || trendLine.getType() == TrendLine.TYPE_RANGE) {
                 continue;
             }
             if (trendLine.getType() == TrendLine.TYPE_VERTICAL && startPoint != null) {
@@ -1127,8 +1158,8 @@ public class StickView extends View {
     /* 吸附到触摸位置K线的开高低收价 */
     private Point snap(Point point) {
         boolean horizontal = waveGesture ? false : editLine != null
-                ? editLine.getType() == TrendLine.TYPE_HORIZONTAL
-                : activity.getTrendLineType() == TrendLine.TYPE_HORIZONTAL;
+                ? isFlatType(editLine.getType())
+                : isFlatType(activity.getTrendLineType());
         // 水平线需要设置到任意价格，不吸附到K线价格
         if (horizontal || !activity.isTrendSnapEnabled()
                 || stickList == null || stickList.isEmpty()) {
@@ -1927,7 +1958,10 @@ public class StickView extends View {
                 trendLine.setXOffset(1, (Float) moved[2]);
             }
         }
-        if (trendLine.getType() == TrendLine.TYPE_HORIZONTAL) {
+        if (trendLine.getType() == TrendLine.TYPE_RANGE && editLine == null) {
+            // 区间：基准价为按下点，另一侧价为拖动终点
+            price2 = this.getPrice(currentPoint);
+        } else if (isFlatType(trendLine.getType())) {
             float price = editLine == null ? this.getPrice(currentPoint)
                     : editLine.getEidtPoint() == 1 ? price1 : price2;
             price1 = price;
@@ -2089,6 +2123,12 @@ public class StickView extends View {
                 }
                 continue;
             }
+            if (trendLine.getType() == TrendLine.TYPE_RANGE) {
+                float[] ys = rangeDrawYs(trendLine, p1.y, p2.y);
+                paint.setColor(trendLine.getColor());
+                drawRange(canvas, paint, ys[0], ys[1]);
+                continue;
+            }
             float offsetPx = dragging && !channelMove
                     ? channelOffsetPx : this.getChannelOffsetPx(trendLine);
             if (dragging && channelMove && downPoint != null) {
@@ -2121,7 +2161,14 @@ public class StickView extends View {
                 return;
             }
             List<Point> points = new ArrayList<>();
-            if (isWaveType(selected.getType())) {
+            if (selected.getType() == TrendLine.TYPE_RANGE) {
+                float[] ys = getRangeEdgeYs(selected);
+                if (ys == null) {
+                    return;
+                }
+                float y = rangeDrawYs(selected, ys[0], ys[1])[0];
+                points.add(new Point(getWidth() / 2, Math.round(y)));
+            } else if (isWaveType(selected.getType())) {
                 List<Point> wavePoints = getWavePixels(selected.getWavePoints());
                 if (wavePoints == null) {
                     return;
@@ -2211,6 +2258,102 @@ public class StickView extends View {
         this.drawLineShape(canvas, paint, downPoint.x, y1, currentPoint.x, y2, type, offsetPx);
     }
 
+    /* 水平线与区间都是平线（两端价格相同） */
+    private static boolean isFlatType(int type) {
+        return type == TrendLine.TYPE_HORIZONTAL || type == TrendLine.TYPE_RANGE;
+    }
+
+    /* 区间的两条边在屏幕上的y坐标：price1为基准线，price2为另一边 */
+    private float[] getRangeEdgeYs(TrendLine line) {
+        Point p1 = getLinePoint(line, 0);
+        Point p2 = getLinePoint(line, 1);
+        if (p1 == null || p2 == null) {
+            return null;
+        }
+        return new float[] {p1.y, p2.y};
+    }
+
+    /* 已选中区间的另一侧边界线（同通道的平行线）：拖动只改变该边；基准线与圆圈区域整体移动 */
+    private TrendLine findRangeTouch(Point point) {
+        TrendLine selected = getSelectedLine();
+        if (selected == null || selected.getType() != TrendLine.TYPE_RANGE) {
+            return null;
+        }
+        float[] ys = getRangeEdgeYs(selected);
+        if (ys == null) {
+            return null;
+        }
+        double toEdge = Math.abs(point.y - ys[1]);
+        double toBase = Math.abs(point.y - ys[0]);
+        if (toEdge <= Const.EDIT_DISTANCE && toEdge < toBase) {
+            return selected;
+        }
+        return null;
+    }
+
+    private void onRangeTouch(int action, Point point) {
+        rangeCurrentY = point.y;
+        if (action == MotionEvent.ACTION_UP) {
+            if (Math.abs(rangeCurrentY - rangeDownY) > TAP_SLOP_PX) {
+                saveRangeDrag(rangeLine);
+            }
+            selectedLineId = rangeLine.getId();
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            rangeLine = null;
+        }
+        invalidate();
+    }
+
+    private void saveRangeDrag(TrendLine line) {
+        float[] ys = getRangeEdgeYs(line);
+        if (ys == null) {
+            return;
+        }
+        float price1 = line.getPrice1();
+        float price2 = getPrice(new Point(0, Math.round(ys[1] + rangeCurrentY - rangeDownY)));
+        TrendLine trendLine = new TrendLine();
+        trendLine.setId(line.getId());
+        trendLine.setSymbol(activity.getSymbol());
+        trendLine.setTimeFrame(activity.getTrendLineTimeFrame());
+        trendLine.setType(TrendLine.TYPE_RANGE);
+        trendLine.setColor(line.getColor());
+        trendLine.setXOffsets(line.getXOffsets());
+        trendLine.setDate1(line.getDate1());
+        trendLine.setDate2(line.getDate2());
+        trendLine.setPrice1(price1);
+        trendLine.setPrice2(price2);
+        activity.saveTrendLine(trendLine);
+    }
+
+    /* 拖动另一侧边界线时该边按位移移动（不跳到手指位置）；整体拖动时两边同步平移，其余使用保存位置 */
+    private float[] rangeDrawYs(TrendLine line, float y1, float y2) {
+        if (rangeLine != null && rangeLine.getId() == line.getId()) {
+            return new float[] {y1, y2 + rangeCurrentY - rangeDownY};
+        }
+        if (channelLine != null && channelMove && channelLine.getId() == line.getId()
+                && currentPoint != null && downPoint != null) {
+            int dy = currentPoint.y - downPoint.y;
+            return new float[] {y1 + dy, y2 + dy};
+        }
+        return new float[] {y1, y2};
+    }
+
+    /* 区间：半透明背景横跨画面，两边为半透明横线；圆圈在选中时由 drawSelectedHandles 绘制 */
+    private void drawRange(Canvas canvas, Paint paint, float y1, float y2) {
+        int width = getWidth();
+        Paint fill = new Paint(paint);
+        fill.setStyle(Paint.Style.FILL);
+        fill.setAlpha(RANGE_FILL_ALPHA);
+        canvas.drawRect(0, Math.min(y1, y2), width, Math.max(y1, y2), fill);
+        Paint edge = new Paint(paint);
+        edge.setAlpha(RANGE_EDGE_ALPHA);
+        canvas.drawLine(0, y1, width, y1, edge);
+        if (y2 != y1) {
+            canvas.drawLine(0, y2, width, y2, edge);
+        }
+    }
+
     /* 按线型绘制：通道线带平行线，斐波那契线为水平回撤线（0在第二点，1在第一点） */
     private void drawLineShape(Canvas canvas, Paint paint, float x1, float y1,
                                float x2, float y2, int type, float offsetPx) {
@@ -2222,6 +2365,10 @@ public class StickView extends View {
         if (type == TrendLine.TYPE_VERTICAL) {
             drawVerticalDateAndLine(canvas, paint, x2,
                     this.getDate(new Point(Math.round(x2), Math.round(y2))));
+            return;
+        }
+        if (type == TrendLine.TYPE_RANGE) {
+            drawRange(canvas, paint, y1, y2);
             return;
         }
         if (type == TrendLine.TYPE_CIRCLE) {
