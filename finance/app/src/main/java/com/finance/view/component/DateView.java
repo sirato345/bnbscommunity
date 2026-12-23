@@ -131,9 +131,9 @@ public class DateView extends View {
                     tickX - textWidth / 2)));
             // 竖屏
             if (this.orientation == Configuration.ORIENTATION_PORTRAIT) {
-                datePoint.y = comnInfo.getDateTickHeight() + 40;
+                datePoint.y = comnInfo.getDateTickHeight() + Const.scale(40);
             } else {
-                datePoint.y = comnInfo.getDateTickHeight() + 30;
+                datePoint.y = comnInfo.getDateTickHeight() + Const.scale(30);
             }
             canvas.drawLine(tickX, 0, tickX, comnInfo.getDateTickHeight(), paint);
             canvas.drawText(date, datePoint.x, datePoint.y, paint);

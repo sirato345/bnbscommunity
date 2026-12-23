@@ -1663,7 +1663,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         float dateWeightAdjustment = isPortrait ? Const.WEIGHT_DATE / 6f : 0f;
         DisplayMetrics displayMetrics = new DisplayMetrics();
         getWindowManager().getDefaultDisplay().getMetrics(displayMetrics);
-        int screenHeight = displayMetrics.heightPixels - (isPortrait ? 30 : 100);
+        int screenHeight = displayMetrics.heightPixels - Const.scale(isPortrait ? 30 : 100);
         float areaWeightShift = (Const.MACD_AREA_HEIGHT_SHIFT + getMacdExtraHeight())
                 * (float) Const.WEIGHT_ALL / screenHeight;
         return new float[] {
@@ -2614,7 +2614,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         int buttonWidth = Math.round(58 * density);
         int buttonHeight = Math.round(34 * density);
         editButton.setLayoutParams(new LinearLayout.LayoutParams(buttonWidth, buttonHeight));
-        editButtonContainer.setX(20);
+        editButtonContainer.setX(Const.scale(20));
         editButtonContainer.setY(comnInfo.getScreenHeight() - comnInfo.getDateHeight()
                 - buttonHeight - 7 * density);
         setupTrendTools(buttonWidth, buttonHeight, density);

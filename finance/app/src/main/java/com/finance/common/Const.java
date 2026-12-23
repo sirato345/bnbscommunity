@@ -35,18 +35,18 @@ public class Const {
 
     public static final int MACD_AREA_HEIGHT_SHIFT = 0;
     // KDJ和MACD同时显示时，MACD区域额外增加的高度(px)
-    public static final int MACD_BOTH_EXTRA_HEIGHT = 200;
+    public static int MACD_BOTH_EXTRA_HEIGHT;
 
-    public static final int MACD_CHART_VERTICAL_INSET = 100;
+    public static int MACD_CHART_VERTICAL_INSET;
     // KDJ+MACD同时显示时，两图之间的上下边距(px)
     public static final int MACD_BOTH_INNER_INSET = 0;
-    public static final int MACD_BOTH_OUTER_INSET = 80;
+    public static int MACD_BOTH_OUTER_INSET;
 
     // 画面全体の高さの比率
     public static final int WEIGHT_ALL = 24;
 
     // 文字サイズ
-    public static final int FONT_SIZE = 40;
+    public static int FONT_SIZE;
     // 恐慌指数、Z-Score画面的色带颜色（绿：80以上，红：20以下）
     public static final int BAND_GREEN_COLOR = 0x6600C07A;
     public static final int BAND_RED_COLOR = 0x66FF3B3B;
@@ -54,18 +54,18 @@ public class Const {
     public static final int FEAR_GREED_BACKGROUND = 0xFF000000;
 
     // 文字サイズ
-    public static final int FONT_SIZE_MIDDLE = 42;
+    public static int FONT_SIZE_MIDDLE;
 
     // 文字サイズ
-    public static final int FONT_SIZE_HALF = FONT_SIZE_MIDDLE / 2;
+    public static int FONT_SIZE_HALF;
 
     // 文字サイズ_ビッグ
-    public static final int FONT_SIZE_LARGE = 48;
+    public static int FONT_SIZE_LARGE;
 
     // 文字サイズ_ビッグ
-    public static final int FONT_SIZE_ARROW = 60;
+    public static int FONT_SIZE_ARROW;
 
-    public static final float CHART_LINE_WIDTH = 6f;
+    public static float CHART_LINE_WIDTH;
 
     // SAR在价格下方（上涨）/上方（下跌）的颜色
     public static final int SAR_RISING_COLOR = 0xFF00E676;
@@ -80,10 +80,10 @@ public class Const {
             AVERAGE_COLORS[0], AVERAGE_COLORS[1], AVERAGE_COLORS[2],
             AVERAGE_COLORS[3], AVERAGE_COLORS[4],
             BOLL_OUTER_COLOR};
-    public static final float TREND_LINE_WIDTH = CHART_LINE_WIDTH * 0.8f;
+    public static float TREND_LINE_WIDTH;
 
     // 編集要否の距離
-    public static final int EDIT_DISTANCE = 50;
+    public static int EDIT_DISTANCE;
 
     // タイムフレーム
     public enum TimeFrame {
@@ -137,9 +137,9 @@ public class Const {
                 || isBmnrClassSymbol(symbol);
     }
     // 表示モード（缩小）
-    public static final int ZOOM_IN = 10;
+    public static int ZOOM_IN;
     // 表示モード（放大）
-    public static final int ZOOM_OUT = 18;
+    public static int ZOOM_OUT;
 
     public static final String KEY_STICK_WIDTH = "StickWidth";
 
@@ -176,4 +176,36 @@ public class Const {
     public static final int DEFAULT_OFFSET = 8;
 
     public static final int STATUS_BAR_HEIGHT = 75;
+
+    // 以该密度（480dpi实机）为基准的像素值，其他屏幕按密度等比缩放，使画面的dp尺寸保持一致
+    public static final float REFERENCE_DENSITY = 3f;
+
+    private static float uiScale = 1f;
+
+    /* 由Application在启动时调用，设置各像素常量的缩放 */
+    public static void applyDensity(float density) {
+        uiScale = density / REFERENCE_DENSITY;
+        MACD_BOTH_EXTRA_HEIGHT = scale(200);
+        MACD_CHART_VERTICAL_INSET = scale(100);
+        MACD_BOTH_OUTER_INSET = scale(80);
+        FONT_SIZE = scale(40);
+        FONT_SIZE_MIDDLE = scale(42);
+        FONT_SIZE_HALF = FONT_SIZE_MIDDLE / 2;
+        FONT_SIZE_LARGE = scale(48);
+        FONT_SIZE_ARROW = scale(60);
+        CHART_LINE_WIDTH = 6f * uiScale;
+        TREND_LINE_WIDTH = CHART_LINE_WIDTH * 0.8f;
+        EDIT_DISTANCE = scale(50);
+        ZOOM_IN = scale(10);
+        ZOOM_OUT = scale(18);
+    }
+
+    /* 将基准像素值按当前缩放比例换算 */
+    public static int scale(int basePx) {
+        return Math.round(basePx * uiScale);
+    }
+
+    static {
+        applyDensity(REFERENCE_DENSITY);
+    }
 }

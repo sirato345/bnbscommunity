@@ -41,10 +41,10 @@ public class ComnInfo {
         // oppo手机
         if (activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT) {
             // 竖屏
-            screenHeight = dMetrics.heightPixels - 30;
+            screenHeight = dMetrics.heightPixels - Const.scale(30);
         } else {
             // 横屏
-            screenHeight = dMetrics.heightPixels - 100;
+            screenHeight = dMetrics.heightPixels - Const.scale(100);
         }
         // LG手机
 //        if (activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT) {

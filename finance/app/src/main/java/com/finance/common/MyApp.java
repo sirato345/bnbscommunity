@@ -19,6 +19,7 @@ public class MyApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        Const.applyDensity(getResources().getDisplayMetrics().density);
         LogWriter.getInstance(this);
         CustomUncaughtExceptionHandler.getInstance().init(this);
     }
