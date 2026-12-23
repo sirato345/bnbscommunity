@@ -2056,8 +2056,15 @@ public class ChartActivity extends FragmentActivity implements Observer,
     }
 
     private void clearCandleChart() {
-        controller.deleteCandleTrendLines(symbol, getTrendLineTimeFrame());
+        // MACD/KDJ 画线与K线画线保存在不同的周期键下，需要一并清除
+        String timeFrame = getTrendLineTimeFrame();
+        controller.deleteCandleTrendLines(symbol, timeFrame);
+        controller.deleteCandleTrendLines(symbol, timeFrame + "@macd");
+        controller.deleteCandleTrendLines(symbol, timeFrame + "@kdj");
         stickView.clearLineSelection();
+        macdView.setMacdLines(new ArrayList<>());
+        macdView.setKdjLines(new ArrayList<>());
+        macdView.invalidate();
         showUI();
     }
 
@@ -2672,14 +2679,12 @@ public class ChartActivity extends FragmentActivity implements Observer,
                     updateTrendToolButtons();
                 });
                 trendTypeButtons.add(button);
-                trendToolContainer.addView(button, 0);
             }
             trendColorButton = createToolButton();
             trendColorButton.setOnClickListener(v -> {
                 trendColorIndex = (trendColorIndex + 1) % TREND_COLORS.length;
                 updateTrendToolButtons();
             });
-            trendToolContainer.addView(trendColorButton);
             // 颜色下方的眼睛：切换所有画线的显示
             final int eyeSize = Math.round(18 * getResources().getDisplayMetrics().density);
             trendEyeButton = new TextView(this) {
@@ -2695,7 +2700,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
                 }
             };
             trendEyeButton.setOnClickListener(v -> toggleTrendLinesVisibility());
-            trendToolContainer.addView(trendEyeButton);
             // 图标画在按钮正中央（与“颜色”文字同一中心线）
             final EraserDrawable eraserIcon = new EraserDrawable(
                     Math.round(18 * getResources().getDisplayMetrics().density));
@@ -2716,28 +2720,71 @@ public class ChartActivity extends FragmentActivity implements Observer,
                     clearCandleChart();
                 }
             });
-            trendToolContainer.addView(trendEraserButton, 0);
+            // 布局：顶部橡皮擦、中间两列（左：类型3,2,1,0+颜色；右：类型9..4）、底部眼睛；橡皮擦和眼睛各自独占一行并居中
+            LinearLayout leftColumn = new LinearLayout(this);
+            leftColumn.setOrientation(LinearLayout.VERTICAL);
+            leftColumn.addView(new View(this));
+            for (int i : new int[] {3, 2, 1, 0}) {
+                leftColumn.addView(trendTypeButtons.get(i));
+            }
+            leftColumn.addView(trendColorButton);
+            LinearLayout rightColumn = new LinearLayout(this);
+            rightColumn.setOrientation(LinearLayout.VERTICAL);
+            for (int i : new int[] {9, 8, 7, 6, 5, 4}) {
+                rightColumn.addView(trendTypeButtons.get(i));
+            }
+            LinearLayout columns = new LinearLayout(this);
+            columns.setOrientation(LinearLayout.HORIZONTAL);
+            columns.addView(leftColumn);
+            columns.addView(new View(this));
+            columns.addView(rightColumn);
+            trendToolContainer.addView(trendEraserButton);
+            trendToolContainer.addView(columns);
+            trendToolContainer.addView(trendEyeButton);
             addContentView(trendToolContainer, new ViewGroup.LayoutParams(-2, -2));
         }
-        int toolGap = 0;
+        LinearLayout columns = (LinearLayout) trendToolContainer.getChildAt(1);
+        LinearLayout leftColumn = (LinearLayout) columns.getChildAt(0);
+        LinearLayout rightColumn = (LinearLayout) columns.getChildAt(2);
+        View columnGap = columns.getChildAt(1);
+        View eraserCell = trendToolContainer.getChildAt(0);
+        View eyeCell = trendToolContainer.getChildAt(2);
+        // 竖向：橡皮擦 + 6行 + 眼睛
+        int rows = Math.max(leftColumn.getChildCount(), rightColumn.getChildCount()) + 2;
         int toolButtonHeight = Math.round(buttonHeight * 0.85f * 0.9f);
-        List<TextView> buttons = new ArrayList<>(trendTypeButtons);
-        buttons.add(trendColorButton);
-        buttons.add(trendEyeButton);
-        buttons.add(trendEraserButton);
         toolButtonHeight = Math.min(toolButtonHeight,
-                Math.max(1, (int) editButtonContainer.getY() / buttons.size()));
-        for (TextView button : buttons) {
-            LinearLayout.LayoutParams params =
-                    new LinearLayout.LayoutParams(buttonWidth, toolButtonHeight);
-            button.setLayoutParams(params);
-            button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
-                    Math.min(16 * density, toolButtonHeight * 0.75f));
+                Math.max(1, (int) editButtonContainer.getY() / rows));
+        // 列宽收窄，两列之间留出间距，整体以编辑图标为中心
+        int toolWidth = Math.round(buttonWidth * 0.55f);
+        int gap = Math.round(6 * density);
+        int panelWidth = toolWidth * 2 + gap;
+        List<View> cells = new ArrayList<>();
+        for (int c = 0; c < leftColumn.getChildCount(); c++) {
+            cells.add(leftColumn.getChildAt(c));
         }
+        for (int c = 0; c < rightColumn.getChildCount(); c++) {
+            cells.add(rightColumn.getChildAt(c));
+        }
+        for (View cell : cells) {
+            cell.setLayoutParams(new LinearLayout.LayoutParams(toolWidth, toolButtonHeight));
+            if (cell instanceof TextView) {
+                ((TextView) cell).setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                        Math.min(16 * density, toolButtonHeight * 0.75f));
+            }
+        }
+        columnGap.setLayoutParams(new LinearLayout.LayoutParams(gap, 6 * toolButtonHeight));
+        leftColumn.setLayoutParams(new LinearLayout.LayoutParams(toolWidth, 6 * toolButtonHeight));
+        rightColumn.setLayoutParams(new LinearLayout.LayoutParams(toolWidth, 6 * toolButtonHeight));
+        columns.setLayoutParams(new LinearLayout.LayoutParams(panelWidth, 6 * toolButtonHeight));
+        eraserCell.setLayoutParams(new LinearLayout.LayoutParams(panelWidth, toolButtonHeight));
+        eyeCell.setLayoutParams(new LinearLayout.LayoutParams(panelWidth, toolButtonHeight));
         // 在编辑按钮正上方向上展开
-        int toolHeight = buttons.size() * (toolButtonHeight + toolGap);
-        trendToolContainer.setX(editButtonContainer.getX());
+        int toolHeight = rows * toolButtonHeight;
+        // 整体以编辑（铅笔折线）图标为中心，且不超出屏幕左侧
+        float editCenterX = editButtonContainer.getX() + buttonWidth / 2f;
+        trendToolContainer.setX(Math.max(0, editCenterX - panelWidth / 2f));
         trendToolContainer.setY(editButtonContainer.getY() - toolHeight);
+        updateTrendToolButtons();
         updateTrendToolButtons();
     }
 
