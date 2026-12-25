@@ -163,10 +163,10 @@ public class MacdView  extends View {
     private PopupWindow symbolPopupWindow;
     // 恐慌指数仪表点击弹出的指标菜单
     private PopupWindow indicatorPopupWindow;
-    private static final int INDICATOR_MACD = 0;
-    private static final int INDICATOR_FEAR_GREED = 1;
-    private static final int INDICATOR_Z_SCORE = 2;
-    private static final int INDICATOR_TREND_SCALP = 3;
+    static final int INDICATOR_MACD = 0;
+    static final int INDICATOR_FEAR_GREED = 1;
+    static final int INDICATOR_Z_SCORE = 2;
+    static final int INDICATOR_TREND_SCALP = 3;
     // 下拉菜单中当前选中项的颜色
     private static final int MENU_SELECTED_COLOR = 0xFF4DA3FF;
     private int firstVisibleCryptoTimeframe = 2;
@@ -1188,7 +1188,7 @@ public class MacdView  extends View {
         for (int i = 0; i < itemCount; i++) {
             int item = items.get(i);
             itemIds[i] = item;
-            itemActive[i] = isIndicatorItemActive(item);
+            itemActive[i] = item == activeIndicatorItem(macdType, fearGreedPanel, zScorePanel);
             labels[i] = getIndicatorItemLabel(item);
             width = Math.max(width, (int) Math.ceil(optionPaint.measureText(labels[i])));
             labelTops[i] = popupHeight;
@@ -1239,17 +1239,18 @@ public class MacdView  extends View {
                 location[1] + (int) bounds.bottom + itemSpacing);
     }
 
-    private boolean isIndicatorItemActive(int item) {
-        switch (item) {
-            case INDICATOR_FEAR_GREED:
-                return fearGreedPanel;
-            case INDICATOR_Z_SCORE:
-                return zScorePanel;
-            case INDICATOR_TREND_SCALP:
-                return isMacdTrendMode() || isTrendMode();
-            default:
-                return !fearGreedPanel && !zScorePanel && !isMacdTrendMode() && !isTrendMode();
+    static int activeIndicatorItem(String macdType, boolean fearGreedPanel, boolean zScorePanel) {
+        if (fearGreedPanel) {
+            return INDICATOR_FEAR_GREED;
         }
+        if (zScorePanel) {
+            return INDICATOR_Z_SCORE;
+        }
+        if (Const.Macd.MacdTrend.toString().equals(macdType)
+                || Const.Macd.Trend.toString().equals(macdType)) {
+            return INDICATOR_TREND_SCALP;
+        }
+        return INDICATOR_MACD;
     }
 
     private String getIndicatorItemLabel(int item) {

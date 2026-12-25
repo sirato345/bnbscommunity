@@ -34,4 +34,19 @@ public class MacdModeTapTest {
         assertEquals(Const.Macd.KDJ.toString(), MacdView.modeAfterTap(both, split - 1, split));
         assertEquals(Const.Macd.Single.toString(), MacdView.modeAfterTap(both, split, split));
     }
+
+    @Test
+    public void indicatorPanelOverridesUnderlyingTrendSelection() {
+        for (Const.Macd trend : new Const.Macd[] {Const.Macd.MacdTrend, Const.Macd.Trend}) {
+            String mode = trend.toString();
+            assertEquals(MacdView.INDICATOR_TREND_SCALP,
+                    MacdView.activeIndicatorItem(mode, false, false));
+            assertEquals(MacdView.INDICATOR_FEAR_GREED,
+                    MacdView.activeIndicatorItem(mode, true, false));
+            assertEquals(MacdView.INDICATOR_Z_SCORE,
+                    MacdView.activeIndicatorItem(mode, false, true));
+        }
+        assertEquals(MacdView.INDICATOR_MACD,
+                MacdView.activeIndicatorItem(Const.Macd.Both.toString(), false, false));
+    }
 }
