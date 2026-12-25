@@ -49,4 +49,16 @@ public class MacdModeTapTest {
         assertEquals(MacdView.INDICATOR_MACD,
                 MacdView.activeIndicatorItem(Const.Macd.Both.toString(), false, false));
     }
+
+    @Test
+    public void trendSelectionSurvivesSymbolChanges() {
+        assertEquals(Const.Macd.MacdTrend.toString(),
+                MacdView.macdModeForSymbolChange(Const.Macd.MacdTrend.toString(), false));
+        assertEquals(Const.Macd.Trend.toString(),
+                MacdView.macdModeForSymbolChange(Const.Macd.Trend.toString(), false));
+        assertEquals(Const.Macd.MacdTrend.toString(),
+                MacdView.macdModeForSymbolChange(Const.Macd.Single.toString(), true));
+        assertEquals(Const.Macd.Both.toString(),
+                MacdView.macdModeForSymbolChange(Const.Macd.Single.toString(), false));
+    }
 }

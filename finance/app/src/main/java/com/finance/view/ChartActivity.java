@@ -1763,7 +1763,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
             indexQuoteLoading = false;
             indexRequestId++;
             pricePan = 0f;
-            macd = Const.Macd.Both.toString();
+            macd = macdView.macdModeForSymbolChange(macd);
             macdView.setFearGreedPanel(false);
             macdView.setZScorePanel(false);
         }

@@ -320,6 +320,21 @@ public class MacdView  extends View {
         return Const.Macd.Trend.toString().equals(macdType);
     }
 
+    public String macdModeForSymbolChange(String currentMode) {
+        return macdModeForSymbolChange(currentMode, macdExpandedFromTrend);
+    }
+
+    static String macdModeForSymbolChange(String currentMode, boolean expandedFromTrend) {
+        if (Const.Macd.MacdTrend.toString().equals(currentMode)
+                || Const.Macd.Trend.toString().equals(currentMode)) {
+            return currentMode;
+        }
+        if (expandedFromTrend && Const.Macd.Single.toString().equals(currentMode)) {
+            return Const.Macd.MacdTrend.toString();
+        }
+        return Const.Macd.Both.toString();
+    }
+
     public void setFearGreedPanel(boolean enabled) {
         fearGreedPanel = enabled;
         if (enabled) {
@@ -1082,19 +1097,18 @@ public class MacdView  extends View {
         drawFearGreedGauge(canvas);
     }
 
-    /* 贪婪恐慌指数仪表：画在两个指标标记的左侧，仅加密货币显示 */
+    /* 仪表在两个指标标记的左侧；其他品种用空仪表打开指标菜单 */
     private int getFearGreedGaugeValue() {
         boolean fngSymbol = Const.Symbol.fng.toString().equals(symbol);
-        return fngSymbol && stickList != null && !stickList.isEmpty()
-                ? Math.max(0, Math.min(100, Math.round(stickList.get(0).getClose())))
-                : com.finance.model.net.FearGreedIndex.getValue();
+        if (fngSymbol) {
+            return stickList == null || stickList.isEmpty() ? -1
+                    : Math.max(0, Math.min(100, Math.round(stickList.get(0).getClose())));
+        }
+        return activity.isCryptoSymbol() || Const.isBmnrClassSymbol(symbol)
+                ? com.finance.model.net.FearGreedIndex.getValue() : -1;
     }
 
     RectF getFearGreedGaugeBounds() {
-        if (!(activity.isCryptoSymbol() || activity.isFearGreedSymbol()
-                || Const.isBmnrClassSymbol(symbol))) {
-            return null;
-        }
         float density = getResources().getDisplayMetrics().density;
         float markerSize = getIndicatorMarkerSize();
         float markerGap = 12 * density;
@@ -1118,7 +1132,12 @@ public class MacdView  extends View {
                     return new RectF(left, top, left + width, top + width / 2);
                 }
             }
-            return null;
+            if (right <= 0) {
+                return null;
+            }
+            width = Math.min(markerSize, right);
+            return new RectF(Math.max(0, right - width), centerY - width / 4,
+                    right, centerY + width / 4);
         }
         return new RectF(right - width, centerY - width / 4, right, centerY + width / 4);
     }
@@ -1133,8 +1152,7 @@ public class MacdView  extends View {
     }
 
     public boolean handleFearGreedGaugeTap(MotionEvent event) {
-        boolean isBmnr = Const.isBmnrClassSymbol(symbol);
-        if (!(activity.isCryptoSymbol() || isBmnr) || !isFearGreedGaugeHit(event)) {
+        if (!isFearGreedGaugeHit(event)) {
             return false;
         }
         showIndicatorMenu();
@@ -1166,7 +1184,9 @@ public class MacdView  extends View {
         List<Integer> items = new ArrayList<>();
         items.add(INDICATOR_MACD);
         items.add(INDICATOR_TREND_SCALP);
-        items.add(INDICATOR_FEAR_GREED);
+        if (activity.isCryptoSymbol() || Const.isBmnrClassSymbol(symbol)) {
+            items.add(INDICATOR_FEAR_GREED);
+        }
         if (zScoreAvailable) {
             items.add(INDICATOR_Z_SCORE);
         }
