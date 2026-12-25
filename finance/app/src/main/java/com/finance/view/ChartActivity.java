@@ -1861,6 +1861,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         outState.putBooleanArray("FearGreedAverageDisp", fearGreedAverageDisp);
         outState.putBoolean("FearGreedPanel", macdView.isFearGreedPanel());
         outState.putBoolean("ZScorePanel", macdView.isZScorePanel());
+        outState.putBoolean("TrendScalpPanel", macdView.isTrendScalpPanel());
         outState.putFloat("PricePan", pricePan);
         outState.putBoolean("PriceAxisInverted", priceAxisInverted);
         outState.putBundle("FearGreedReturnState", fearGreedReturnState);
@@ -1898,6 +1899,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
         }
         macdView.setFearGreedPanel(savedInstanceState.getBoolean("FearGreedPanel"));
         macdView.setZScorePanel(savedInstanceState.getBoolean("ZScorePanel"));
+        macdView.setTrendScalpPanel(savedInstanceState.getBoolean("TrendScalpPanel"));
         this.pricePan = savedInstanceState.getFloat("PricePan", 0f);
         this.priceAxisInverted = savedInstanceState.getBoolean("PriceAxisInverted", false);
         fearGreedReturnState = savedInstanceState.getBundle("FearGreedReturnState");
@@ -1933,12 +1935,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
     @Override
     /* 长按：用于显示选中位置的价格和日期 */
     public void onLongPress(MotionEvent e) {
-        // 长按恐慌指数仪表：BTC时切换Z-Score面板
+        // 恐慌指数仪表上不响应长按
         if (fearGreedGaugeGesture) {
-            if (!isEidtMode && macdView.handleFearGreedGaugeLongPress(e)) {
-                macdView.performHapticFeedback(
-                        android.view.HapticFeedbackConstants.LONG_PRESS);
-            }
             return;
         }
         if (!isEidtMode && stickView.getIndicatorControlRow(e) >= 0) {
@@ -2112,6 +2110,8 @@ public class ChartActivity extends FragmentActivity implements Observer,
     /* 触摸 */
     public boolean onTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
+        boolean menuWasShowing = action == MotionEvent.ACTION_DOWN
+                && macdView.isIndicatorMenuShowing();
         if (action == MotionEvent.ACTION_DOWN) {
             indicatorDoubleTapped = false;
             downInBlankIndicatorBand = !isEidtMode && isBlankIndicatorBand(event);
@@ -2121,6 +2121,14 @@ public class ChartActivity extends FragmentActivity implements Observer,
         if (action == MotionEvent.ACTION_DOWN && !isLongPress
                 && macdView.isFearGreedGaugeHit(event)) {
             fearGreedGaugeGesture = true;
+            // 菜单已显示时，本次按下只负责关闭菜单（双击的第二下），否则立即弹出
+            if (menuWasShowing) {
+                macdView.dismissIndicatorMenu();
+            } else {
+                macdView.handleFearGreedGaugeTap(event);
+            }
+        } else if (menuWasShowing) {
+            macdView.dismissIndicatorMenu();
         }
         if (fearGreedGaugeGesture) {
             ges.onTouchEvent(event);
@@ -2521,7 +2529,7 @@ public class ChartActivity extends FragmentActivity implements Observer,
             return true;
         }
         if (macdView.isFearGreedGaugeHit(e)) {
-            macdView.handleFearGreedGaugeTap(e);
+            // 菜单已在按下时弹出，这里不再重复处理
             return true;
         }
         if (macdView.handleIntradayControlTap(e)) {

@@ -2,6 +2,10 @@
     <string name="symbol_btc">BTC</string>
     <string name="symbol_eth">ETH</string>
     <string name="symbol_xrp">XRP</string>
+    <string name="trend_scalp">Trend Scalp</string>
+    <string name="indicator_menu_macd">MACD &amp; KDJ</string>
+    <string name="indicator_menu_fear_greed">Fear &amp; Greed</string>
+    <string name="indicator_menu_z_score">Z-SCORE</string>
     <string name="symbol_ethbtc">ETH/BTC</string>
     <string name="symbol_hype">HYPE</string>
     <string name="symbol_bnbs">BNBs</string>

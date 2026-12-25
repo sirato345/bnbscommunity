@@ -32,6 +32,7 @@ import com.finance.view.component.macd.IndicatorAxis;
 import com.finance.view.component.macd.FearGreedAlignment;
 import com.finance.view.component.macd.MacdInfo;
 import com.finance.view.component.macd.SignalLight;
+import com.finance.view.component.macd.TrendScalpCalculator;
 import com.finance.view.component.stick.ComnInfo;
 import com.finance.view.component.stick.LineSelectionGesture;
 import com.finance.view.component.stick.StickInfo;
@@ -160,6 +161,14 @@ public class MacdView  extends View {
     private String touchedDate;
     private final Paint intervalButtonPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private PopupWindow symbolPopupWindow;
+    // 恐慌指数仪表点击弹出的指标菜单
+    private PopupWindow indicatorPopupWindow;
+    private static final int INDICATOR_MACD = 0;
+    private static final int INDICATOR_FEAR_GREED = 1;
+    private static final int INDICATOR_Z_SCORE = 2;
+    private static final int INDICATOR_TREND_SCALP = 3;
+    // 下拉菜单中当前选中项的颜色
+    private static final int MENU_SELECTED_COLOR = 0xFF4DA3FF;
     private int firstVisibleCryptoTimeframe = 2;
     private String lastSelectedCryptoTimeframe;
     private float cryptoTimeframeScrollDistance;
@@ -191,6 +200,14 @@ public class MacdView  extends View {
     private static final float Z_AXIS_MIN = -1f;
     private static final float Z_AXIS_MAX = 10f;
     private static final int Z_SCORE_COLOR = 0xFFFFA726;
+    // Trend Scalp面板（与恐慌指数、Z-Score面板互斥），序列对应 indicatorHistory
+    private boolean trendScalpPanel;
+    private float[] trendScalpSeries = new float[0];
+    private static final float TREND_SCALP_LIMIT = TrendScalpCalculator.LIMIT;
+    private static final int TREND_SCALP_LINE_COLOR = 0xFF2196F3;
+    private static final int TREND_SCALP_DOWN_LINE_COLOR = 0xFFFF7043;
+    private static final int TREND_SCALP_UP_FILL = 0x662196F3;
+    private static final int TREND_SCALP_DOWN_FILL = 0x66B33A3A;
 
     public MacdView(Context context) {
         super(context);
@@ -285,15 +302,20 @@ public class MacdView  extends View {
         return zScorePanel;
     }
 
-    /* MACD区域被恐慌指数或Z-Score面板替代 */
+    public boolean isTrendScalpPanel() {
+        return trendScalpPanel;
+    }
+
+    /* MACD区域被恐慌指数、Z-Score或Trend Scalp面板替代 */
     public boolean isIndicatorPanel() {
-        return fearGreedPanel || zScorePanel;
+        return fearGreedPanel || zScorePanel || trendScalpPanel;
     }
 
     public void setFearGreedPanel(boolean enabled) {
         fearGreedPanel = enabled;
         if (enabled) {
             zScorePanel = false;
+            trendScalpPanel = false;
             updateVisibleFearGreedValues();
         }
         invalidate();
@@ -303,7 +325,17 @@ public class MacdView  extends View {
         zScorePanel = enabled;
         if (zScorePanel) {
             fearGreedPanel = false;
+            trendScalpPanel = false;
             updateVisibleZScoreValues();
+        }
+        invalidate();
+    }
+
+    public void setTrendScalpPanel(boolean enabled) {
+        trendScalpPanel = enabled;
+        if (enabled) {
+            fearGreedPanel = false;
+            zScorePanel = false;
         }
         invalidate();
     }
@@ -414,6 +446,26 @@ public class MacdView  extends View {
         }
     }
 
+    /* 历史数据为从新到旧排列，Trend Scalp 需按时间从旧到新计算，结果再按原索引返回 */
+    private static float[] calculateTrendScalpSeries(float[] highsNewestFirst, float[] lowsNewestFirst,
+            float[] closesNewestFirst) {
+        int size = closesNewestFirst.length;
+        float[] highs = reverse(highsNewestFirst);
+        float[] lows = reverse(lowsNewestFirst);
+        float[] closes = reverse(closesNewestFirst);
+        float[] result = TrendScalpCalculator.calculate(highs, lows, closes);
+        return result.length == size ? reverse(result) : result;
+    }
+
+    private static float[] reverse(float[] source) {
+        int size = source.length;
+        float[] out = new float[size];
+        for (int i = 0; i < size; i++) {
+            out[i] = source[size - 1 - i];
+        }
+        return out;
+    }
+
     private void calculateIndicatorHistory(List<StickInfo> history, boolean inverted) {
         int size = history.size();
         float[] highs = new float[size];
@@ -428,6 +480,7 @@ public class MacdView  extends View {
             indicatorIndexByDate.put(stick.getDate(), i);
         }
         indicatorSeries = MacdCalculator.calculateSeries(closes, EMA_FAST, EMA_SLOW, SIGNAL);
+        trendScalpSeries = calculateTrendScalpSeries(highs, lows, closes);
         macdDivergences = MacdDivergenceCalculator.findDivergences(
                 highs, lows, indicatorSeries.dif, indicatorSeries.dea,
                 indicatorSeries.lastValidIndex, inverted);
@@ -513,6 +566,8 @@ public class MacdView  extends View {
             drawFearGreedPanel(canvas);
         } else if (zScorePanel) {
             drawZScorePanel(canvas);
+        } else if (trendScalpPanel) {
+            drawTrendScalpPanel(canvas);
         } else if (Const.Macd.Both.toString().equals(macdType)) {
             drawKdj(canvas);
             drawKdjLines(canvas);
@@ -737,6 +792,190 @@ public class MacdView  extends View {
         canvas.restore();
     }
 
+    private static float trendScalpY(float value, float top, float bottom, boolean inverted) {
+        return IndicatorAxis.yForValue(value, -TREND_SCALP_LIMIT, TREND_SCALP_LIMIT,
+                top, bottom, inverted);
+    }
+
+    /* Trend Scalp：蓝色（正）/橙色（负）填充区域与平滑曲线 */
+    private void drawTrendScalpPanel(Canvas canvas) {
+        canvas.save();
+        canvas.clipRect(0, 0, getWidth(), getHeight());
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(Color.BLACK);
+        canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
+        float top = fearGreedTop();
+        float bottom = fearGreedBottom();
+        if (bottom <= top) {
+            canvas.restore();
+            return;
+        }
+        canvas.clipRect(0, top, getWidth(), bottom);
+        boolean inverted = activity.isPriceAxisInverted();
+        float density = getResources().getDisplayMetrics().density;
+        float zeroY = trendScalpY(0, top, bottom, inverted);
+        int count = Math.min(maxStickCount, stickList.size());
+        float[] xs = new float[count];
+        float[] ys = new float[count];
+        float[] values = new float[count];
+        int valid = 0;
+        for (int i = 0; i < count; i++) {
+            int index = indicatorOffset + i;
+            if (index >= trendScalpSeries.length || Float.isNaN(trendScalpSeries[index])) {
+                continue;
+            }
+            values[valid] = trendScalpSeries[index];
+            xs[valid] = stickList.get(i).getLineRect().centerX();
+            ys[valid] = trendScalpY(values[valid], top, bottom, inverted);
+            valid++;
+        }
+        TrendScalpSegments segments = valid > 1
+                ? splitTrendScalpAtZero(xs, ys, values, valid) : null;
+        if (segments != null) {
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(TREND_SCALP_UP_FILL);
+            drawTrendScalpFills(canvas, paint, segments, zeroY, true);
+            paint.setColor(TREND_SCALP_DOWN_FILL);
+            drawTrendScalpFills(canvas, paint, segments, zeroY, false);
+        }
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(density);
+        paint.setColor(GUIDE_COLOR);
+        for (float level : new float[] {0, TREND_SCALP_LIMIT, -TREND_SCALP_LIMIT}) {
+            float y = trendScalpY(level, top, bottom, inverted);
+            canvas.drawLine(0, y, getWidth(), y, paint);
+        }
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(GUIDE_COLOR);
+        paint.setStrokeWidth(2);
+        paint.setTextSize(Const.FONT_SIZE);
+        paint.setTextAlign(Paint.Align.RIGHT);
+        for (int level : new int[] {(int) TREND_SCALP_LIMIT, 0, -(int) TREND_SCALP_LIMIT}) {
+            float y = trendScalpY(level, top, bottom, inverted);
+            drawGuideLabel(canvas, paint, level, y, top, bottom);
+        }
+        if (segments != null) {
+            drawTrendScalpLine(canvas, paint, segments);
+        }
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(TREND_SCALP_LINE_COLOR);
+        paint.setTextAlign(Paint.Align.LEFT);
+        paint.setFakeBoldText(true);
+        paint.setTextSize(Const.FONT_SIZE_LARGE);
+        if (valid > 0) {
+            canvas.drawText(String.format(Locale.US, "Trend Scalp: %.2f", values[valid - 1]),
+                    0, top - paint.ascent() + 2 * density, paint);
+        }
+        canvas.restore();
+    }
+
+    /* 在正负号切换处插入零轴交点，使每段只有一种颜色 */
+    private static TrendScalpSegments splitTrendScalpAtZero(float[] xs, float[] ys,
+                                                            float[] values, int count) {
+        int capacity = count * 3;
+        float[] ox = new float[capacity];
+        float[] oy = new float[capacity];
+        boolean[] op = new boolean[capacity];
+        int m = 0;
+        ox[m] = xs[0];
+        oy[m] = ys[0];
+        op[m] = values[0] >= 0;
+        m++;
+        for (int i = 1; i < count; i++) {
+            float prev = values[i - 1];
+            float cur = values[i];
+            boolean prevPos = prev >= 0;
+            boolean curPos = cur >= 0;
+            if (prevPos != curPos) {
+                float t = prev / (prev - cur);
+                float ix = xs[i - 1] + t * (xs[i] - xs[i - 1]);
+                float iy = ys[i - 1] + t * (ys[i] - ys[i - 1]);
+                ox[m] = ix;
+                oy[m] = iy;
+                op[m] = prevPos;
+                m++;
+                ox[m] = ix;
+                oy[m] = iy;
+                op[m] = curPos;
+                m++;
+            }
+            ox[m] = xs[i];
+            oy[m] = ys[i];
+            op[m] = curPos;
+            m++;
+        }
+        return new TrendScalpSegments(Arrays.copyOf(ox, m), Arrays.copyOf(oy, m),
+                Arrays.copyOf(op, m));
+    }
+
+    /* 绘制同一符号的连续区间填充，区间之间不重叠 */
+    private static void drawTrendScalpFills(Canvas canvas, Paint paint,
+                                            TrendScalpSegments seg, float zeroY,
+                                            boolean positive) {
+        int n = seg.xs.length;
+        int start = 0;
+        while (start < n) {
+            int end = start;
+            while (end + 1 < n && seg.pos[end + 1] == seg.pos[start]) {
+                end++;
+            }
+            if (seg.pos[start] == positive && end > start) {
+                Path fill = new Path();
+                fill.moveTo(seg.xs[start], zeroY);
+                for (int k = start; k <= end; k++) {
+                    fill.lineTo(seg.xs[k], seg.ys[k]);
+                }
+                fill.lineTo(seg.xs[end], zeroY);
+                fill.close();
+                canvas.drawPath(fill, paint);
+            }
+            start = end + 1;
+        }
+    }
+
+    /* 每个同符号区间内做 Catmull-Rom 平滑曲线，正区蓝色、负区橙色 */
+    private static void drawTrendScalpLine(Canvas canvas, Paint paint,
+                                           TrendScalpSegments seg) {
+        int n = seg.xs.length;
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(4f);
+        int start = 0;
+        while (start < n) {
+            int end = start;
+            while (end + 1 < n && seg.pos[end + 1] == seg.pos[start]) {
+                end++;
+            }
+            if (end > start) {
+                paint.setColor(seg.pos[start] ? TREND_SCALP_LINE_COLOR : TREND_SCALP_DOWN_LINE_COLOR);
+                Path curve = new Path();
+                curve.moveTo(seg.xs[start], seg.ys[start]);
+                for (int k = start; k < end; k++) {
+                    int p0 = Math.max(k - 1, start);
+                    int p3 = Math.min(k + 2, end);
+                    float c1x = seg.xs[k] + (seg.xs[k + 1] - seg.xs[p0]) / 6f;
+                    float c1y = seg.ys[k] + (seg.ys[k + 1] - seg.ys[p0]) / 6f;
+                    float c2x = seg.xs[k + 1] - (seg.xs[p3] - seg.xs[k]) / 6f;
+                    float c2y = seg.ys[k + 1] - (seg.ys[p3] - seg.ys[k]) / 6f;
+                    curve.cubicTo(c1x, c1y, c2x, c2y, seg.xs[k + 1], seg.ys[k + 1]);
+                }
+                canvas.drawPath(curve, paint);
+            }
+            start = end + 1;
+        }
+    }
+
+    private static final class TrendScalpSegments {
+        final float[] xs;
+        final float[] ys;
+        final boolean[] pos;
+
+        TrendScalpSegments(float[] xs, float[] ys, boolean[] pos) {
+            this.xs = xs;
+            this.ys = ys;
+            this.pos = pos;
+        }
+    }
+
     private boolean isKdjMode() {
         return Const.Macd.KDJ.toString().equals(macdType) || isBothMode();
     }
@@ -837,20 +1076,161 @@ public class MacdView  extends View {
         if (!(activity.isCryptoSymbol() || isBmnr) || !isFearGreedGaugeHit(event)) {
             return false;
         }
-        if (fearGreedPanel) {
-            // 返回时保持当前周期（日线），不恢复进入前的周期
-            setFearGreedPanel(false);
-            return true;
+        showIndicatorMenu();
+        return true;
+    }
+
+    public boolean isIndicatorMenuShowing() {
+        return indicatorPopupWindow != null && indicatorPopupWindow.isShowing();
+    }
+
+    public void dismissIndicatorMenu() {
+        if (indicatorPopupWindow != null) {
+            indicatorPopupWindow.dismiss();
         }
-        // 当前周期恐慌指数支持（日、3日、周、月、年）时保持不变，不支持的周期才切换到日线
+    }
+
+    /* 单击恐慌指数仪表：弹出下拉菜单切换MACD区域显示的指标 */
+    private void showIndicatorMenu() {
+        if (isIndicatorMenuShowing()) {
+            dismissIndicatorMenu();
+            return;
+        }
+        RectF bounds = getFearGreedGaugeBounds();
+        if (bounds == null) {
+            return;
+        }
+        float density = getResources().getDisplayMetrics().density;
+        boolean zScoreAvailable = Const.Symbol.btc.toString().equals(symbol);
+        List<Integer> items = new ArrayList<>();
+        items.add(INDICATOR_MACD);
+        items.add(INDICATOR_FEAR_GREED);
+        if (zScoreAvailable) {
+            items.add(INDICATOR_Z_SCORE);
+        }
+        items.add(INDICATOR_TREND_SCALP);
+        // 与标题下拉菜单一致：透明背景、同字号粗体、同行距，通过 canvas 绘制
+        final int itemSpacing = 50;
+        final int itemCount = items.size();
+        final String[] labels = new String[itemCount];
+        final int[] labelTops = new int[itemCount];
+        final boolean[] itemActive = new boolean[itemCount];
+        final int[] itemIds = new int[itemCount];
+        Paint optionPaint = createMenuTextPaint();
+        // 与标题菜单一致：行距 = 大写字母高度 + itemSpacing，所有项目使用同一行高
+        Rect capBounds = new Rect();
+        optionPaint.getTextBounds("H", 0, 1, capBounds);
+        final int rowHeight = capBounds.height();
+        final int capTop = capBounds.top;
+        int width = 0;
+        int popupHeight = 0;
+        for (int i = 0; i < itemCount; i++) {
+            int item = items.get(i);
+            itemIds[i] = item;
+            itemActive[i] = isIndicatorItemActive(item);
+            labels[i] = getIndicatorItemLabel(item);
+            width = Math.max(width, (int) Math.ceil(optionPaint.measureText(labels[i])));
+            labelTops[i] = popupHeight;
+            popupHeight += rowHeight + itemSpacing;
+        }
+        popupHeight -= itemSpacing;
+        // 最后一行可能有下伸字母（如 p），弹窗高度需要包含字体下伸量
+        popupHeight += (int) Math.ceil(optionPaint.descent());
+        width += (int) (8 * density);
+        final Paint menuPaint = createMenuTextPaint();
+        menuPaint.setColor(getTextColor());
+        View options = new View(getContext()) {
+            @Override
+            protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                for (int i = 0; i < labels.length; i++) {
+                    menuPaint.setColor(itemActive[i] ? MENU_SELECTED_COLOR : getTextColor());
+                    canvas.drawText(labels[i], 0, labelTops[i] - capTop, menuPaint);
+                }
+            }
+
+            @Override
+            public boolean onTouchEvent(MotionEvent event) {
+                if (event.getAction() == MotionEvent.ACTION_UP) {
+                    for (int i = 0; i < labels.length; i++) {
+                        float top = i == 0 ? Float.NEGATIVE_INFINITY
+                                : labelTops[i] - itemSpacing / 2f;
+                        float bottom = i == labels.length - 1 ? Float.POSITIVE_INFINITY
+                                : labelTops[i] + rowHeight + itemSpacing / 2f;
+                        if (event.getY() >= top && event.getY() <= bottom) {
+                            indicatorPopupWindow.dismiss();
+                            selectIndicatorItem(itemIds[i]);
+                            return true;
+                        }
+                    }
+                }
+                return true;
+            }
+        };
+        indicatorPopupWindow = new PopupWindow(options, width, popupHeight, false);
+        indicatorPopupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        indicatorPopupWindow.setOutsideTouchable(false);
+        indicatorPopupWindow.setElevation(0);
+        int[] location = new int[2];
+        getLocationOnScreen(location);
+        indicatorPopupWindow.showAtLocation(this, Gravity.TOP | Gravity.LEFT,
+                location[0] + (int) bounds.left,
+                location[1] + (int) bounds.bottom + itemSpacing);
+    }
+
+    private boolean isIndicatorItemActive(int item) {
+        switch (item) {
+            case INDICATOR_FEAR_GREED:
+                return fearGreedPanel;
+            case INDICATOR_Z_SCORE:
+                return zScorePanel;
+            case INDICATOR_TREND_SCALP:
+                return trendScalpPanel;
+            default:
+                return !fearGreedPanel && !zScorePanel && !trendScalpPanel;
+        }
+    }
+
+    private String getIndicatorItemLabel(int item) {
+        switch (item) {
+            case INDICATOR_FEAR_GREED:
+                return getResources().getString(R.string.indicator_menu_fear_greed);
+            case INDICATOR_Z_SCORE:
+                return getResources().getString(R.string.indicator_menu_z_score);
+            case INDICATOR_TREND_SCALP:
+                return getResources().getString(R.string.trend_scalp);
+            default:
+                return getResources().getString(R.string.indicator_menu_macd);
+        }
+    }
+
+    private void selectIndicatorItem(int item) {
+        if (item == INDICATOR_MACD) {
+            // 返回MACD区域时显示MACD+KDJ结合画面
+            setFearGreedPanel(false);
+            setZScorePanel(false);
+            setTrendScalpPanel(false);
+            activity.macd = Const.Macd.Both.toString();
+            activity.showUI();
+            return;
+        }
+        if (item == INDICATOR_TREND_SCALP) {
+            setTrendScalpPanel(true);
+            return;
+        }
+        // 当前周期支持（日、3日、周、月、年）时保持不变，不支持的周期才切换到日线
         if (!FearGreedAlignment.supports(timeFrame)) {
             activity.selectCryptoTimeframe("d");
         }
         if (!FearGreedAlignment.supports(timeFrame)) {
-            return true;
+            return;
         }
-        setFearGreedPanel(true);
-        return true;
+        if (item == INDICATOR_FEAR_GREED) {
+            setFearGreedPanel(true);
+        } else {
+            setZScorePanel(true);
+            activity.requestZScoreData();
+        }
     }
 
     public boolean isFearGreedGaugeHit(MotionEvent event) {
@@ -861,28 +1241,6 @@ public class MacdView  extends View {
         int[] location = new int[2];
         getLocationOnScreen(location);
         return bounds.contains(event.getRawX() - location[0], event.getRawY() - location[1]);
-    }
-
-    /* 长按恐慌指数仪表：BTC时在Z-Score面板和原来的MACD区域之间切换 */
-    public boolean handleFearGreedGaugeLongPress(MotionEvent event) {
-        if (!Const.Symbol.btc.toString().equals(symbol) || !isFearGreedGaugeHit(event)) {
-            return false;
-        }
-        if (zScorePanel) {
-            // 返回原来的MACD区域，保持当前周期
-            setZScorePanel(false);
-            return true;
-        }
-        // 当前周期Z-Score支持（日、3日、周、月、年）时保持不变，不支持的周期才切换到日线
-        if (!FearGreedAlignment.supports(timeFrame)) {
-            activity.selectCryptoTimeframe("d");
-        }
-        if (!FearGreedAlignment.supports(timeFrame)) {
-            return true;
-        }
-        setZScorePanel(true);
-        activity.requestZScoreData();
-        return true;
     }
 
     private void drawGaugeShape(Canvas canvas, float centerX, float bottom, float width, int value) {
@@ -959,6 +1317,14 @@ public class MacdView  extends View {
 
     private float getBtcTitleTextSize() {
         return getTitleTextSize();
+    }
+
+    /* 标题列表与仪表菜单共用的文字画笔，保证字号、字重一致 */
+    private Paint createMenuTextPaint() {
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTextSize(getTitleTextSize());
+        paint.setFakeBoldText(true);
+        return paint;
     }
 
     /* 标题变大后基线随之下移，避免顶部被裁掉 */
@@ -1199,7 +1565,7 @@ public class MacdView  extends View {
         if ("2M".equals(timeframe) && !Const.isTwoMonthSymbol(symbol)) {
             return false;
         }
-        return !isIndicatorPanel() || FearGreedAlignment.supports(timeframe);
+        return !isIndicatorPanel() || trendScalpPanel || FearGreedAlignment.supports(timeframe);
     }
 
     private void drawIntradayControls(Canvas canvas) {
@@ -2778,15 +3144,14 @@ public class MacdView  extends View {
                 : new Const.Symbol[] {Const.Symbol.dow, Const.Symbol.sp500,
                         Const.Symbol.nasdaq, Const.Symbol.usdx, Const.Symbol.usbond,
                         Const.Symbol.nikkei};
+        // 排除当前选中的品种，保持原有的菜单内容
         List<Const.Symbol> otherSymbols = new ArrayList<>();
         for (Const.Symbol optionSymbol : symbols) {
             if (optionSymbol != selectedSymbol) {
                 otherSymbols.add(optionSymbol);
             }
         }
-        Paint optionPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        optionPaint.setTextSize(getBtcTitleTextSize());
-        optionPaint.setFakeBoldText(true);
+        Paint optionPaint = createMenuTextPaint();
         int width = 0;
         for (Const.Symbol optionSymbol : otherSymbols) {
             width = Math.max(width, (int) Math.ceil(optionPaint.measureText(
@@ -2794,11 +3159,12 @@ public class MacdView  extends View {
         }
         width += (int) (8 * density);
         final int itemSpacing = 50;
-        final String[] labels = new String[otherSymbols.size()];
-        final Rect[] labelBounds = new Rect[otherSymbols.size()];
-        final int[] labelTops = new int[otherSymbols.size()];
+        final int symbolCount = otherSymbols.size();
+        final String[] labels = new String[symbolCount];
+        final Rect[] labelBounds = new Rect[symbolCount];
+        final int[] labelTops = new int[symbolCount];
         int popupHeight = 0;
-        for (int i = 0; i < otherSymbols.size(); i++) {
+        for (int i = 0; i < symbolCount; i++) {
             labels[i] = getSymbolLabel(otherSymbols.get(i));
             labelBounds[i] = new Rect();
             optionPaint.getTextBounds(labels[i], 0, labels[i].length(), labelBounds[i]);
@@ -2806,9 +3172,7 @@ public class MacdView  extends View {
             popupHeight += labelBounds[i].height() + itemSpacing;
         }
         popupHeight -= itemSpacing;
-        final Paint menuPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        menuPaint.setTextSize(getBtcTitleTextSize());
-        menuPaint.setFakeBoldText(true);
+        final Paint menuPaint = createMenuTextPaint();
         menuPaint.setColor(getTextColor());
         View options = new View(getContext()) {
             @Override
@@ -2901,14 +3265,11 @@ public class MacdView  extends View {
                 || Const.isBmnrClassSymbol(target.toString()) || target == Const.Symbol.fng;
     }
 
-    /* 单击事件，由Activity转发事件 */
+    /* 单击事件，由Activity转发事件；恐慌指数/Z-Score/Trend Scalp面板下点击不切换 */
     public void onSingleTapConfirmed(MotionEvent e) {
         if (isIndicatorPanel()) {
-            setFearGreedPanel(false);
-            setZScorePanel(false);
             return;
         }
-        // 仅当不是恐慌指数面板时才切换 MACD/KDJ 模式
         int[] location = new int[2];
         getLocationOnScreen(location);
         float localY = e.getRawY() - location[1];
@@ -2936,7 +3297,19 @@ public class MacdView  extends View {
         if (touchedDate != null) {
             canvas.drawLine(touchPoint.x, 0, touchPoint.x, getHeight(), paint);
         }
-        if (zScorePanel) {
+        if (trendScalpPanel) {
+            float y = touchPoint.y - comnInfo.getStickHeight();
+            if (fearGreedBottom() > fearGreedTop()
+                    && y >= fearGreedTop() && y <= fearGreedBottom()) {
+                float value = IndicatorAxis.valueForY(y, -TREND_SCALP_LIMIT, TREND_SCALP_LIMIT,
+                        fearGreedTop(), fearGreedBottom(), activity.isPriceAxisInverted());
+                String text = String.format(Locale.US, "%.1f", value);
+                paint.setTextSize(Const.FONT_SIZE_LARGE);
+                paint.setFakeBoldText(true);
+                drawTouchedRightValue(canvas, paint, text, y,
+                        horizontalValueBaseline(paint, text, y, fearGreedTop()));
+            }
+        } else if (zScorePanel) {
             float y = touchPoint.y - comnInfo.getStickHeight();
             if (fearGreedBottom() > fearGreedTop()
                     && y >= fearGreedTop() && y <= fearGreedBottom()) {
