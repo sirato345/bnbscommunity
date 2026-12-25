@@ -21,6 +21,11 @@ public class ComnInfo {
     private int stickWidth;
     // MACDエリアの高（絶対画素）
     private int macdHeight;
+    // 指定されたMACD描画区域（視図座標）。未設定時は従来のレイアウトを使う
+    private boolean macdBandSet;
+    private int macdBandPanelHeight;
+    private int macdBandTop;
+    private int macdBandBottomInset;
     // 日付エリアの高（絶対画素）
     private int dateHeight;
     // 日付目盛り線の高（絶対画素）
@@ -127,22 +132,31 @@ public class ComnInfo {
         return macdHeight;
     }
 
-    /* MACD图形实际绘制区域高度：KDJ+MACD模式下MACD占下半部分 */
-    public int getMacdPanelHeight() {
-        return Const.Macd.Both.toString().equals(activity.macd) ? macdHeight / 2 : macdHeight;
+    /* 指定MACD图形在视图内的区域（视图坐标）：上边界、下边界由调用方决定 */
+    public void setMacdBand(int panelHeight, int bandTop, int bandBottom) {
+        macdBandSet = true;
+        macdBandPanelHeight = panelHeight;
+        macdBandTop = bandTop;
+        macdBandBottomInset = panelHeight - bandBottom;
     }
 
-    /* MACD图形上边距：同时显示模式下紧贴KDJ，缩小两图间隔 */
+    public void clearMacdBand() {
+        macdBandSet = false;
+    }
+
+    /* MACD图形实际绘制区域高度：由MacdView按恐慌图标的上下边界设定，未设定时使用整个高度 */
+    public int getMacdPanelHeight() {
+        return macdBandSet ? macdBandPanelHeight : macdHeight;
+    }
+
+    /* MACD图形上边距：不使用固定像素间距，完全由恐慌图标的边界决定 */
     public int getMacdTopInset() {
-        return Const.Macd.Both.toString().equals(activity.macd)
-                ? Const.MACD_BOTH_INNER_INSET : Const.MACD_CHART_VERTICAL_INSET;
+        return macdBandSet ? macdBandTop : 0;
     }
 
     public int getMacdBottomInset() {
-        return Const.Macd.Both.toString().equals(activity.macd)
-                ? Const.MACD_BOTH_OUTER_INSET : Const.MACD_CHART_VERTICAL_INSET;
+        return macdBandSet ? macdBandBottomInset : 0;
     }
-
     public int getDateHeight() {
         return dateHeight;
     }

@@ -1861,7 +1861,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
         outState.putBooleanArray("FearGreedAverageDisp", fearGreedAverageDisp);
         outState.putBoolean("FearGreedPanel", macdView.isFearGreedPanel());
         outState.putBoolean("ZScorePanel", macdView.isZScorePanel());
-        outState.putBoolean("TrendScalpPanel", macdView.isTrendScalpPanel());
         outState.putFloat("PricePan", pricePan);
         outState.putBoolean("PriceAxisInverted", priceAxisInverted);
         outState.putBundle("FearGreedReturnState", fearGreedReturnState);
@@ -1899,7 +1898,6 @@ public class ChartActivity extends FragmentActivity implements Observer,
         }
         macdView.setFearGreedPanel(savedInstanceState.getBoolean("FearGreedPanel"));
         macdView.setZScorePanel(savedInstanceState.getBoolean("ZScorePanel"));
-        macdView.setTrendScalpPanel(savedInstanceState.getBoolean("TrendScalpPanel"));
         this.pricePan = savedInstanceState.getFloat("PricePan", 0f);
         this.priceAxisInverted = savedInstanceState.getBoolean("PriceAxisInverted", false);
         fearGreedReturnState = savedInstanceState.getBundle("FearGreedReturnState");

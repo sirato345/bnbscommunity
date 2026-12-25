@@ -34,9 +34,9 @@ public class GuideLabelPlacementTest {
     }
 
     @Test
-    public void kdjPlotKeepsItsLinesAboveTheValueLabels() {
-        assertEquals(244f, MacdView.kdjPlotBottom(300f, 290f, -38f, 8f), 0f);
-        assertEquals(200f, MacdView.kdjPlotBottom(200f, 290f, -38f, 8f), 0f);
-        assertEquals(154f, MacdView.kdjPlotBottom(300f, 200f, -38f, 8f), 0f);
+    public void trendGuidesKeepTheirFullStrokeInsideThePanel() {
+        assertEquals(11f, MacdView.trendGuideY(10f, 10f, 310f), 0f);
+        assertEquals(160f, MacdView.trendGuideY(160f, 10f, 310f), 0f);
+        assertEquals(309f, MacdView.trendGuideY(310f, 10f, 310f), 0f);
     }
 }

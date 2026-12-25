@@ -37,11 +37,6 @@ public class Const {
     // KDJ和MACD同时显示时，MACD区域额外增加的高度(px)
     public static int MACD_BOTH_EXTRA_HEIGHT;
 
-    public static int MACD_CHART_VERTICAL_INSET;
-    // KDJ+MACD同时显示时，两图之间的上下边距(px)
-    public static final int MACD_BOTH_INNER_INSET = 0;
-    public static int MACD_BOTH_OUTER_INSET;
-
     // 画面全体の高さの比率
     public static final int WEIGHT_ALL = 24;
 
@@ -103,7 +98,7 @@ public class Const {
     }
     // MACDタイプ
     public enum Macd {
-        Single, Double, KDJ, Both;
+        Single, Double, KDJ, Both, MacdTrend, Trend;
     }
     // ローソク線タイプ
     public enum K_Line {
@@ -186,8 +181,6 @@ public class Const {
     public static void applyDensity(float density) {
         uiScale = density / REFERENCE_DENSITY;
         MACD_BOTH_EXTRA_HEIGHT = scale(200);
-        MACD_CHART_VERTICAL_INSET = scale(100);
-        MACD_BOTH_OUTER_INSET = scale(80);
         FONT_SIZE = scale(40);
         FONT_SIZE_MIDDLE = scale(42);
         FONT_SIZE_HALF = FONT_SIZE_MIDDLE / 2;

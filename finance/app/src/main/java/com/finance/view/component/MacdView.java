@@ -201,13 +201,13 @@ public class MacdView  extends View {
     private static final float Z_AXIS_MAX = 10f;
     private static final int Z_SCORE_COLOR = 0xFFFFA726;
     // Trend Scalp面板（与恐慌指数、Z-Score面板互斥），序列对应 indicatorHistory
-    private boolean trendScalpPanel;
     private float[] trendScalpSeries = new float[0];
     private static final float TREND_SCALP_LIMIT = TrendScalpCalculator.LIMIT;
     private static final int TREND_SCALP_LINE_COLOR = 0xFF2196F3;
     private static final int TREND_SCALP_DOWN_LINE_COLOR = 0xFFFF7043;
     private static final int TREND_SCALP_UP_FILL = 0x662196F3;
     private static final int TREND_SCALP_DOWN_FILL = 0x66B33A3A;
+    private static final float TREND_GUIDE_WIDTH = 2f;
 
     public MacdView(Context context) {
         super(context);
@@ -302,20 +302,28 @@ public class MacdView  extends View {
         return zScorePanel;
     }
 
-    public boolean isTrendScalpPanel() {
-        return trendScalpPanel;
+    /* MACD区域被恐慌指数或Z-Score面板替代 */
+    public boolean isIndicatorPanel() {
+        return fearGreedPanel || zScorePanel;
     }
 
-    /* MACD区域被恐慌指数、Z-Score或Trend Scalp面板替代 */
-    public boolean isIndicatorPanel() {
-        return fearGreedPanel || zScorePanel || trendScalpPanel;
+    /* MACD+Trend 组合画面中点击MACD后显示的MACD，再点击返回组合画面 */
+    private boolean macdExpandedFromTrend;
+
+    /* Trend Scalp（上半）+ MACD（下半）组合画面 */
+    private boolean isMacdTrendMode() {
+        return Const.Macd.MacdTrend.toString().equals(macdType);
+    }
+
+    /* 仅显示Trend Scalp的全屏画面 */
+    private boolean isTrendMode() {
+        return Const.Macd.Trend.toString().equals(macdType);
     }
 
     public void setFearGreedPanel(boolean enabled) {
         fearGreedPanel = enabled;
         if (enabled) {
             zScorePanel = false;
-            trendScalpPanel = false;
             updateVisibleFearGreedValues();
         }
         invalidate();
@@ -325,17 +333,7 @@ public class MacdView  extends View {
         zScorePanel = enabled;
         if (zScorePanel) {
             fearGreedPanel = false;
-            trendScalpPanel = false;
             updateVisibleZScoreValues();
-        }
-        invalidate();
-    }
-
-    public void setTrendScalpPanel(boolean enabled) {
-        trendScalpPanel = enabled;
-        if (enabled) {
-            fearGreedPanel = false;
-            zScorePanel = false;
         }
         invalidate();
     }
@@ -524,6 +522,7 @@ public class MacdView  extends View {
     /* MACDの自身情報を計算 */
     private void calculate() {
         this.calcMaxValue();
+        this.applyMacdLayout();
         this.calcPosition();
     }
 
@@ -556,7 +555,55 @@ public class MacdView  extends View {
         drawContent(canvas);
     }
 
+    /* MACD系指标的区域与恐慌图标的上下边界一致；组合画面在中线处分上下 */
+    private float macdSplitY() {
+        return indicatorBandSplit(fearGreedTop(), fearGreedBottom());
+    }
+
+    static float indicatorBandSplit(float top, float bottom) {
+        return top + (bottom - top) / 2f;
+    }
+
+    private float macdBandTop() {
+        return isBothMode() || isMacdTrendMode() ? macdSplitY() : fearGreedTop();
+    }
+
+    private String macdBandKey = "";
+    private ComnInfo macdBandInfo;
+
+    private void applyMacdLayout() {
+        if (comnInfo == null) {
+            return;
+        }
+        boolean macdArea = Const.Macd.Single.toString().equals(macdType)
+                || Const.Macd.Double.toString().equals(macdType) || isMacdTrendMode()
+                || isBothMode();
+        if (!macdArea || fearGreedPanel || zScorePanel) {
+            comnInfo.clearMacdBand();
+            macdBandKey = "";
+            macdBandInfo = null;
+            return;
+        }
+        float top = fearGreedTop();
+        float bottom = fearGreedBottom();
+        if (getHeight() <= 0 || bottom <= top) {
+            comnInfo.clearMacdBand();
+            macdBandKey = "";
+            macdBandInfo = null;
+            return;
+        }
+        String key = macdType + ":" + getHeight() + ":" + Math.round(top) + ":" + Math.round(bottom);
+        if (key.equals(macdBandKey) && macdBandInfo == comnInfo) {
+            return;
+        }
+        macdBandKey = key;
+        macdBandInfo = comnInfo;
+        comnInfo.setMacdBand(getHeight(), Math.round(macdBandTop()), Math.round(bottom));
+        calcPosition();
+    }
+
     private void drawContent(Canvas canvas) {
+        applyMacdLayout();
         if (activity.isFearGreedSymbol()) {
             Paint background = new Paint();
             background.setColor(Const.FEAR_GREED_BACKGROUND);
@@ -566,34 +613,31 @@ public class MacdView  extends View {
             drawFearGreedPanel(canvas);
         } else if (zScorePanel) {
             drawZScorePanel(canvas);
-        } else if (trendScalpPanel) {
-            drawTrendScalpPanel(canvas);
+        } else if (isMacdTrendMode()) {
+            drawMacdTrendPanels(canvas);
+        } else if (isTrendMode()) {
+            drawTrendScalpPanel(canvas, trendBandTop(), trendBandBottom());
         } else if (Const.Macd.Both.toString().equals(macdType)) {
             drawKdj(canvas);
             drawKdjLines(canvas);
-            canvas.save();
-            canvas.translate(0, getHeight() / 2f);
-            this.drawMacd(canvas, Color.parseColor("#FF9900"));
-            this.drawMacdLines(canvas);
-            this.drawSignalLine(canvas, Color.parseColor("#00FFFF"));
-            this.drawMacdDivergences(canvas);
-            canvas.restore();
             Paint divider = new Paint();
             divider.setColor(Color.DKGRAY);
             divider.setStrokeWidth(2);
-            canvas.drawLine(0, getHeight() / 2f, getWidth(), getHeight() / 2f, divider);
+            float splitY = macdSplitY();
+            canvas.drawLine(0, splitY, getWidth(), splitY, divider);
+            drawSingleMacd(canvas);
         } else if (Const.Macd.KDJ.toString().equals(macdType)) {
             drawKdj(canvas);
             drawKdjLines(canvas);
         } else if (Const.Macd.Double.toString().equals(macdType)) {// ダブル線
+            canvas.save();
+            canvas.clipRect(0, macdBandTop(), getWidth(), macdPanelHeight());
             this.drawMacdOsci(canvas);
             this.drawMacdLine(canvas, Color.parseColor("#FFFF00"));
             this.drawSignalLine(canvas, Color.parseColor("#00FFFF"));
+            canvas.restore();
         } else {// シングル線
-            this.drawMacd(canvas, Color.parseColor("#FF9900"));
-            this.drawMacdLines(canvas);
-            this.drawSignalLine(canvas, Color.parseColor("#00FFFF"));
-            this.drawMacdDivergences(canvas);
+            drawSingleMacd(canvas);
         }
         this.drawText(canvas);
         drawSignals(canvas);
@@ -798,19 +842,31 @@ public class MacdView  extends View {
     }
 
     /* Trend Scalp：蓝色（正）/橙色（负）填充区域与平滑曲线 */
-    private void drawTrendScalpPanel(Canvas canvas) {
+    /* Trend Scalp在上半区，MACD在下半区 */
+    private void drawMacdTrendPanels(Canvas canvas) {
+        drawTrendScalpPanel(canvas, trendBandTop(), trendBandBottom());
+        drawSingleMacd(canvas);
+    }
+
+    private void drawSingleMacd(Canvas canvas) {
         canvas.save();
-        canvas.clipRect(0, 0, getWidth(), getHeight());
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setColor(Color.BLACK);
-        canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
-        float top = fearGreedTop();
-        float bottom = fearGreedBottom();
+        canvas.clipRect(0, macdBandTop(), getWidth(), macdPanelHeight());
+        drawMacd(canvas, Color.parseColor("#FF9900"));
+        drawMacdLines(canvas);
+        drawSignalLine(canvas, Color.parseColor("#00FFFF"));
+        drawMacdDivergences(canvas);
+        canvas.restore();
+    }
+
+    private void drawTrendScalpPanel(Canvas canvas, float top, float bottom) {
         if (bottom <= top) {
-            canvas.restore();
             return;
         }
+        canvas.save();
         canvas.clipRect(0, top, getWidth(), bottom);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(Color.BLACK);
+        canvas.drawRect(0, top, getWidth(), bottom, paint);
         boolean inverted = activity.isPriceAxisInverted();
         float density = getResources().getDisplayMetrics().density;
         float zeroY = trendScalpY(0, top, bottom, inverted);
@@ -839,10 +895,10 @@ public class MacdView  extends View {
             drawTrendScalpFills(canvas, paint, segments, zeroY, false);
         }
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(density);
+        paint.setStrokeWidth(TREND_GUIDE_WIDTH);
         paint.setColor(GUIDE_COLOR);
         for (float level : new float[] {0, TREND_SCALP_LIMIT, -TREND_SCALP_LIMIT}) {
-            float y = trendScalpY(level, top, bottom, inverted);
+            float y = trendGuideY(trendScalpY(level, top, bottom, inverted), top, bottom);
             canvas.drawLine(0, y, getWidth(), y, paint);
         }
         paint.setStyle(Paint.Style.FILL);
@@ -867,6 +923,11 @@ public class MacdView  extends View {
                     0, top - paint.ascent() + 2 * density, paint);
         }
         canvas.restore();
+    }
+
+    static float trendGuideY(float y, float top, float bottom) {
+        float halfStroke = TREND_GUIDE_WIDTH / 2f;
+        return Math.max(top + halfStroke, Math.min(bottom - halfStroke, y));
     }
 
     /* 在正负号切换处插入零轴交点，使每段只有一种颜色 */
@@ -1104,11 +1165,11 @@ public class MacdView  extends View {
         boolean zScoreAvailable = Const.Symbol.btc.toString().equals(symbol);
         List<Integer> items = new ArrayList<>();
         items.add(INDICATOR_MACD);
+        items.add(INDICATOR_TREND_SCALP);
         items.add(INDICATOR_FEAR_GREED);
         if (zScoreAvailable) {
             items.add(INDICATOR_Z_SCORE);
         }
-        items.add(INDICATOR_TREND_SCALP);
         // 与标题下拉菜单一致：透明背景、同字号粗体、同行距，通过 canvas 绘制
         final int itemSpacing = 50;
         final int itemCount = items.size();
@@ -1185,9 +1246,9 @@ public class MacdView  extends View {
             case INDICATOR_Z_SCORE:
                 return zScorePanel;
             case INDICATOR_TREND_SCALP:
-                return trendScalpPanel;
+                return isMacdTrendMode() || isTrendMode();
             default:
-                return !fearGreedPanel && !zScorePanel && !trendScalpPanel;
+                return !fearGreedPanel && !zScorePanel && !isMacdTrendMode() && !isTrendMode();
         }
     }
 
@@ -1198,24 +1259,28 @@ public class MacdView  extends View {
             case INDICATOR_Z_SCORE:
                 return getResources().getString(R.string.indicator_menu_z_score);
             case INDICATOR_TREND_SCALP:
-                return getResources().getString(R.string.trend_scalp);
+                return getResources().getString(R.string.indicator_menu_macd_trend);
             default:
                 return getResources().getString(R.string.indicator_menu_macd);
         }
     }
 
     private void selectIndicatorItem(int item) {
+        macdExpandedFromTrend = false;
         if (item == INDICATOR_MACD) {
             // 返回MACD区域时显示MACD+KDJ结合画面
             setFearGreedPanel(false);
             setZScorePanel(false);
-            setTrendScalpPanel(false);
             activity.macd = Const.Macd.Both.toString();
             activity.showUI();
             return;
         }
         if (item == INDICATOR_TREND_SCALP) {
-            setTrendScalpPanel(true);
+            // Trend Scalp在上、MACD在下的组合画面
+            setFearGreedPanel(false);
+            setZScorePanel(false);
+            activity.macd = Const.Macd.MacdTrend.toString();
+            activity.showUI();
             return;
         }
         // 当前周期支持（日、3日、周、月、年）时保持不变，不支持的周期才切换到日线
@@ -1424,6 +1489,8 @@ public class MacdView  extends View {
         if (bottom <= top) {
             return;
         }
+        canvas.save();
+        canvas.clipRect(0, top, getWidth(), bottom);
         Paint guidePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         guidePaint.setColor(GUIDE_COLOR);
         guidePaint.setStrokeWidth(2);
@@ -1439,6 +1506,7 @@ public class MacdView  extends View {
         drawKdjLine(canvas, kdjK, Color.rgb(255, 193, 7), top, bottom);
         drawKdjLine(canvas, kdjD, Color.rgb(3, 218, 198), top, bottom);
         drawKdjLine(canvas, kdjJ, KDJ_J_COLOR, top, bottom);
+        canvas.restore();
     }
 
     private void drawGuideLabel(Canvas canvas, Paint paint, int level, float y,
@@ -1495,9 +1563,7 @@ public class MacdView  extends View {
     }
 
     private float getKdjY(float value, float top, float bottom) {
-        float clampedValue = Math.max(-20f, Math.min(120f, value));
-        return IndicatorAxis.yForValue(clampedValue, -20f, 120f, top, bottom,
-                activity.isPriceAxisInverted());
+        return KdjCalculator.axisY(value, top, bottom, activity.isPriceAxisInverted());
     }
 
     private Paint kdjValuesPaint() {
@@ -1510,7 +1576,7 @@ public class MacdView  extends View {
 
     float kdjValuesBaseline(Paint paint) {
         float density = getResources().getDisplayMetrics().density;
-        float panelBottom = isBothMode() ? getHeight() / 2f : getHeight();
+        float panelBottom = isBothMode() ? macdSplitY() : fearGreedBottom();
         float baseline = panelBottom - paint.descent();
         if (!isBothMode() && showsTimeframeControls()) {
             String kValue = String.format(Locale.US, "K: %.1f", kdjK[0]);
@@ -1565,7 +1631,7 @@ public class MacdView  extends View {
         if ("2M".equals(timeframe) && !Const.isTwoMonthSymbol(symbol)) {
             return false;
         }
-        return !isIndicatorPanel() || trendScalpPanel || FearGreedAlignment.supports(timeframe);
+        return !isIndicatorPanel() || FearGreedAlignment.supports(timeframe);
     }
 
     private void drawIntradayControls(Canvas canvas) {
@@ -1934,11 +2000,12 @@ public class MacdView  extends View {
     }
 
     private float macdOffsetY() {
-        return isBothMode() ? getHeight() / 2f : 0f;
+        return 0f;
     }
 
     private boolean isDivergenceMode() {
-        return !isIndicatorPanel() && (Const.Macd.Single.toString().equals(macdType) || isBothMode());
+        return !isIndicatorPanel() && (Const.Macd.Single.toString().equals(macdType)
+                || isBothMode() || isMacdTrendMode());
     }
 
     /* 编辑模式：拖动背离线端点重画。返回true表示事件已由背离线处理 */
@@ -1953,7 +2020,7 @@ public class MacdView  extends View {
         float y = point.y - comnInfo.getStickHeight();
         float offsetY = macdOffsetY();
         if (action == MotionEvent.ACTION_DOWN) {
-            if (isBothMode() && y < offsetY) {
+            if (y < macdBandTop() || y > macdPanelHeight()) {
                 return false;
             }
             float radius = DIVERGENCE_HIT_RADIUS_DP * density;
@@ -2034,14 +2101,14 @@ public class MacdView  extends View {
     }
 
     private boolean isMacdLineEditable() {
-        return !isIndicatorPanel() && (Const.Macd.Single.toString().equals(macdType) || isBothMode())
-                && macdList != null && !macdList.isEmpty() && stickList != null
+        return !isIndicatorPanel() && (Const.Macd.Single.toString().equals(macdType)
+                || isBothMode() || isMacdTrendMode()) && !macdList.isEmpty() && stickList != null
                 && !stickList.isEmpty() && comnInfo != null && maxStickCount > 0
                 && getHeight() > 0 && macdList.get(0).getAbsMaxValue() > 0;
     }
 
     private float macdPanelHeight() {
-        return isBothMode() ? getHeight() / 2f : getHeight();
+        return fearGreedBottom();
     }
 
     private float macdValueAt(float panelY) {
@@ -2086,7 +2153,7 @@ public class MacdView  extends View {
         float y = point.y - comnInfo.getStickHeight() - macdOffsetY();
         if (action == MotionEvent.ACTION_DOWN) {
             macdTouchActive = false;
-            if (y < 0 || y > macdPanelHeight()) {
+            if (y < macdBandTop() || y > macdPanelHeight()) {
                 return false;
             }
             macdEditLine = findMacdHorizontalLine(y);
@@ -2154,7 +2221,7 @@ public class MacdView  extends View {
             return false;
         }
         float y = point.y - comnInfo.getStickHeight() - macdOffsetY();
-        if (y < 0 || y > macdPanelHeight()) {
+        if (y < macdBandTop() || y > macdPanelHeight()) {
             return false;
         }
         macdTouchActive = false;
@@ -2185,7 +2252,7 @@ public class MacdView  extends View {
             return;
         }
         canvas.save();
-        canvas.clipRect(0, 0, getWidth(), macdPanelHeight());
+        canvas.clipRect(0, macdBandTop(), getWidth(), macdPanelHeight());
         for (TrendLine line : macdLines) {
             if (line.getType() != TrendLine.TYPE_HORIZONTAL) {
                 continue;
@@ -2215,7 +2282,7 @@ public class MacdView  extends View {
         canvas.drawLine(0, y, getWidth(), y, paint);
         paint.setTextSize(Const.FONT_SIZE_LARGE);
         String text = formatMacdValue(value);
-        float limit = isBothMode() ? 0 : getTitleBaseline() + 6;
+        float limit = isBothMode() || isMacdTrendMode() ? macdBandTop() : getTitleBaseline() + 6;
         drawRightValue(canvas, paint, text, horizontalValueBaseline(paint, text, y, limit));
     }
 
@@ -2230,30 +2297,16 @@ public class MacdView  extends View {
     }
 
     private float kdjTop() {
-        return isBothMode() ? Const.MACD_BOTH_OUTER_INSET : Const.MACD_CHART_VERTICAL_INSET;
+        return fearGreedTop();
     }
 
     private float kdjBottom() {
-        float height = isBothMode() ? getHeight() / 2f : getHeight();
-        float bottom = height - (isBothMode() ? Const.MACD_BOTH_INNER_INSET
-                : Const.MACD_CHART_VERTICAL_INSET);
-        if (sizeOfStick == 0 || Float.isNaN(kdjK[0])) {
-            return bottom;
-        }
-        Paint paint = kdjValuesPaint();
-        return kdjPlotBottom(bottom, kdjValuesBaseline(paint), paint.ascent(),
-                4 * getResources().getDisplayMetrics().density);
-    }
-
-    static float kdjPlotBottom(float bottom, float valuesBaseline, float valuesAscent,
-                               float gap) {
-        return Math.min(bottom, valuesBaseline + valuesAscent - gap);
+        return isBothMode() ? macdSplitY() : fearGreedBottom();
     }
 
     private float kdjValueAt(float y) {
-        float value = IndicatorAxis.valueForY(y, -20f, 120f, kdjTop(), kdjBottom(),
+        return KdjCalculator.axisValue(y, kdjTop(), kdjBottom(),
                 activity.isPriceAxisInverted());
-        return Math.max(-20f, Math.min(120f, value));
     }
 
     private long parseKdjTime(String date) {
@@ -2412,7 +2465,7 @@ public class MacdView  extends View {
         float x = point.x;
         float y = point.y - comnInfo.getStickHeight();
         if (action == MotionEvent.ACTION_DOWN) {
-            kdjTouchActive = y >= 0 && (!isBothMode() || y <= getHeight() / 2f);
+            kdjTouchActive = y >= kdjTop() && y <= (isBothMode() ? macdSplitY() : fearGreedBottom());
             if (!kdjTouchActive) {
                 return false;
             }
@@ -2605,7 +2658,7 @@ public class MacdView  extends View {
             return;
         }
         canvas.save();
-        canvas.clipRect(0, 0, getWidth(), isBothMode() ? getHeight() / 2f : getHeight()); 
+        canvas.clipRect(0, kdjTop(), getWidth(), isBothMode() ? macdSplitY() : fearGreedBottom());
         boolean dragging = kdjTouchActive && kdjCurrentPoint != null;
         for (TrendLine line : kdjLines) {
             // 刷新会重新加载线对象，所以按id比较
@@ -3270,16 +3323,44 @@ public class MacdView  extends View {
         if (isIndicatorPanel()) {
             return;
         }
+        if (isTrendMode()) {
+            // 全屏Trend点击后返回MACD+Trend组合画面
+            activity.macd = Const.Macd.MacdTrend.toString();
+            activity.showUI();
+            return;
+        }
         int[] location = new int[2];
         getLocationOnScreen(location);
         float localY = e.getRawY() - location[1];
-        activity.macd = modeAfterTap(macdType, localY, getHeight());
+        if (isMacdTrendMode()) {
+            // 组合画面：点击上半显示Trend Scalp，点击下半显示MACD
+            macdExpandedFromTrend = localY >= macdSplitY();
+            activity.macd = (macdExpandedFromTrend ? Const.Macd.Single : Const.Macd.Trend).toString();
+            activity.showUI();
+            return;
+        }
+        if (isBothMode()) {
+            activity.macd = modeAfterTap(macdType, localY, macdSplitY());
+            activity.showUI();
+            return;
+        }
+        if (macdExpandedFromTrend && Const.Macd.Single.toString().equals(macdType)) {
+            macdExpandedFromTrend = false;
+            activity.macd = Const.Macd.MacdTrend.toString();
+            activity.showUI();
+            return;
+        }
+        activity.macd = modeAfterTap(macdType, localY, macdSplitY());
         activity.showUI();
     }
 
     static String modeAfterTap(String currentMode, float localY, int height) {
+        return modeAfterTap(currentMode, localY, height / 2f);
+    }
+
+    static String modeAfterTap(String currentMode, float localY, float splitY) {
         if (Const.Macd.Both.toString().equals(currentMode)) {
-            return (localY < height / 2f ? Const.Macd.KDJ : Const.Macd.Single).toString();
+            return (localY < splitY ? Const.Macd.KDJ : Const.Macd.Single).toString();
         }
         return Const.Macd.Both.toString();
     }
@@ -3297,19 +3378,7 @@ public class MacdView  extends View {
         if (touchedDate != null) {
             canvas.drawLine(touchPoint.x, 0, touchPoint.x, getHeight(), paint);
         }
-        if (trendScalpPanel) {
-            float y = touchPoint.y - comnInfo.getStickHeight();
-            if (fearGreedBottom() > fearGreedTop()
-                    && y >= fearGreedTop() && y <= fearGreedBottom()) {
-                float value = IndicatorAxis.valueForY(y, -TREND_SCALP_LIMIT, TREND_SCALP_LIMIT,
-                        fearGreedTop(), fearGreedBottom(), activity.isPriceAxisInverted());
-                String text = String.format(Locale.US, "%.1f", value);
-                paint.setTextSize(Const.FONT_SIZE_LARGE);
-                paint.setFakeBoldText(true);
-                drawTouchedRightValue(canvas, paint, text, y,
-                        horizontalValueBaseline(paint, text, y, fearGreedTop()));
-            }
-        } else if (zScorePanel) {
+        if (zScorePanel) {
             float y = touchPoint.y - comnInfo.getStickHeight();
             if (fearGreedBottom() > fearGreedTop()
                     && y >= fearGreedTop() && y <= fearGreedBottom()) {
@@ -3336,25 +3405,54 @@ public class MacdView  extends View {
         } else {
             drawKdjTouchedValue(canvas, paint);
             drawMacdTouchedValue(canvas, paint);
+            if (isMacdTrendMode() || isTrendMode()) {
+                drawTrendTouchedValue(canvas, paint);
+            }
         }
+    }
+
+    /* MACD+Trend 组合画面下，长按显示 Trend Scalp 上半区的数值 */
+    private void drawTrendTouchedValue(Canvas canvas, Paint paint) {
+        float top = trendBandTop();
+        float bottom = trendBandBottom();
+        float y = touchPoint.y - comnInfo.getStickHeight();
+        if (bottom <= top || y < top || y > bottom) {
+            return;
+        }
+        float value = IndicatorAxis.valueForY(y, -TREND_SCALP_LIMIT, TREND_SCALP_LIMIT,
+                top, bottom, activity.isPriceAxisInverted());
+        String text = String.format(Locale.US, "%.1f", value);
+        paint.setTextSize(Const.FONT_SIZE_LARGE);
+        paint.setFakeBoldText(true);
+        drawTouchedRightValue(canvas, paint, text, y,
+                horizontalValueBaseline(paint, text, y, top));
+    }
+
+    /* Trend Scalp 区域：单独时与恐慌图标边界一致；组合时位于上半区 */
+    private float trendBandTop() {
+        return fearGreedTop();
+    }
+
+    private float trendBandBottom() {
+        return isMacdTrendMode() ? macdSplitY() : fearGreedBottom();
     }
 
     /* MACD(单独/下半区)模式下，长按显示该位置的数值 */
     private void drawMacdTouchedValue(Canvas canvas, Paint paint) {
-        if (!(Const.Macd.Single.toString().equals(macdType) || isBothMode())
+        if (!(Const.Macd.Single.toString().equals(macdType) || isBothMode() || isMacdTrendMode())
                 || comnInfo == null || macdList == null || macdList.isEmpty()
                 || macdList.get(0).getAbsMaxValue() <= 0) {
             return;
         }
         float panelY = touchPoint.y - comnInfo.getStickHeight() - macdOffsetY();
-        if (panelY < 0 || panelY > macdPanelHeight()) {
+        if (panelY < macdBandTop() || panelY > macdPanelHeight()) {
             return;
         }
         float y = panelY + macdOffsetY();
         String text = formatMacdValue(macdValueAt(panelY));
         paint.setTextSize(Const.FONT_SIZE_LARGE);
         paint.setFakeBoldText(true);
-        float limit = macdOffsetY() + (isBothMode() ? 0 : getTitleBaseline() + 6);
+        float limit = isBothMode() || isMacdTrendMode() ? macdBandTop() : getTitleBaseline() + 6;
         float baseline = horizontalValueBaseline(paint, text, y, limit);
         drawTouchedRightValue(canvas, paint, text, y, baseline);
     }
@@ -3365,7 +3463,7 @@ public class MacdView  extends View {
             return;
         }
         float y = touchPoint.y - comnInfo.getStickHeight();
-        if (y < 0 || y > (isBothMode() ? getHeight() / 2f : getHeight())) {
+        if (y < kdjTop() || y > (isBothMode() ? macdSplitY() : fearGreedBottom())) {
             return;
         }
         float top = kdjTop();
@@ -3373,8 +3471,7 @@ public class MacdView  extends View {
         if (bottom <= top) {
             return;
         }
-        float value = IndicatorAxis.valueForY(y, -20f, 120f, top, bottom,
-                activity.isPriceAxisInverted());
+        float value = KdjCalculator.axisValue(y, top, bottom, activity.isPriceAxisInverted());
         String text = String.format(Locale.US, "%.1f", value);
         paint.setTextSize(Const.FONT_SIZE_LARGE);
         paint.setFakeBoldText(true);

@@ -25,4 +25,13 @@ public class MacdModeTapTest {
                     MacdView.modeAfterTap(mode.toString(), 100, 400));
         }
     }
+
+    @Test
+    public void combinedModeUsesIndicatorBandMidpoint() {
+        String both = Const.Macd.Both.toString();
+        float split = MacdView.indicatorBandSplit(91.3f, 816.24f);
+        assertEquals(453.77f, split, 0.001f);
+        assertEquals(Const.Macd.KDJ.toString(), MacdView.modeAfterTap(both, split - 1, split));
+        assertEquals(Const.Macd.Single.toString(), MacdView.modeAfterTap(both, split, split));
+    }
 }
